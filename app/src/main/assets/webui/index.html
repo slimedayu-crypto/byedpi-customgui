@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="scenes.css">
 <title>ByeByeDPI</title>
 </head>
 <body class="theme-system">
@@ -26,6 +27,7 @@
         <p class="eyebrow" id="homeEyebrow">VPN · MOBILE</p>
         <button class="core" id="powerBtn" aria-label="Подключение">
           <span class="core-ring"></span>
+          <span class="scene" id="scene"></span>
           <span class="core-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.2v8.6"/><path d="M6.7 6.8a7.6 7.6 0 1 0 10.6 0"/></svg></span>
         </button>
         <h1 class="home-title" id="homeTitle">Отключено</h1>
@@ -183,6 +185,7 @@
 <div class="sheet" id="sheet" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="scenes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

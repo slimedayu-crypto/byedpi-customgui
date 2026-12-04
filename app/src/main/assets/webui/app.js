@@ -12,7 +12,7 @@
     { id: 'aurora', name: 'Аврора', bg: '#0a0b18', accent: '#9d7cff', group: 'styles' },
     { id: 'brutal', name: 'Брутал', bg: '#f2f2f2', accent: '#000000', group: 'styles' },
     { id: 'soft', name: 'Мягкий', bg: '#141826', accent: '#8fb8ff', group: 'styles' },
-    { id: 'gauge', name: 'Прибор', bg: '#2a1c10', accent: '#e8b76a', group: 'styles' },
+    { id: 'gauge', name: 'Прибор', bg: '#101114', accent: '#ffb13b', group: 'styles' },
     { id: 'dotmatrix', name: 'Dot-matrix', bg: '#050505', accent: '#ff2f2f', group: 'styles' },
     { id: 'flow', name: 'Течение', bg: '#062a2a', accent: '#7fffe0', group: 'styles' },
     { id: 'orbit', name: 'Орбита', bg: '#0e1029', accent: '#d4ff3f', group: 'styles' },
@@ -35,7 +35,7 @@
     aurora: { brand: 'AURORA', off: 'Поток погас', on: 'Сияние активно', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
     brutal: { brand: 'БРУТАЛ', off: 'ОБХОД ВЫКЛ', on: 'ОБХОД ВКЛ', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
     soft: { brand: 'SOFT', off: 'Тихо', on: 'Спокойно', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
-    gauge: { brand: 'ByeByeDPI', off: 'Эфир заглушён', on: 'Станция найдена', subOff: 'Покрутите ручку, чтобы настроиться', subOn: 'Сигнал стабилен', tabs: ['ЭФИР', 'ВОЛНЫ', 'ЧАСТОТЫ', 'НАСТРОЙКИ'], strategies: 'Волны', apps: 'Частоты' },
+    gauge: { brand: 'BYEBYEDPI', off: 'Доступ закрыт', on: 'Доступ открыт', subOff: 'VPN · сеть не обработана', subOn: 'VPN · приложения обходят блокировку', tabs: ['ДОСТУП', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Подбор', apps: 'Фильтр' },
     dotmatrix: { brand: 'BYEBYEDPI', off: 'ОТКЛЮЧЕНО', on: 'ПОДКЛЮЧЕНО', subOff: 'VPN РЕЖИМ', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ФИЛЬТР', 'СИСТЕМА'], strategies: 'СТРАТЕГИИ', apps: 'ФИЛЬТР', settings: 'СИСТЕМА' },
     flow: { brand: 'BYEBYEDPI', off: 'Поток остановлен', on: 'Поток идёт', subOff: 'Блокировка держит соединение', tabs: ['ГЛАВНАЯ', 'ТЕЧЕНИЯ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Течения', strategiesSub: 'Выберите течение обхода.' },
     orbit: { brand: 'BYEBYEDPI', off: 'Орбита пуста', on: 'Орбита активна', subOff: 'Нажмите ядро, чтобы запустить обход', subOn: 'Спутники на орбите', tabs: ['ГЛАВНАЯ', 'МАНЕВРЫ', 'СПУТНИКИ', 'НАСТРОЙКИ'], strategies: 'Маневры', apps: 'Спутники' },
@@ -46,7 +46,7 @@
     pixel: { brand: 'BYEBYEDPI', off: 'WALL AHEAD', on: 'LEVEL CLEAR!', subOff: 'PRESS START TO BREAK THROUGH', subOn: 'POWER ON', tabs: ['START', 'RUN', 'GEAR', 'MENU'], strategies: 'RUN', strategiesSub: 'Выберите забег.', apps: 'GEAR', settings: 'MENU', tune: 'HI-SCORE' },
     doge: { brand: 'ByeByeDPI', off: 'Не подключено', on: 'Подключено!!', subOff: 'нажми. такой старт.', subOn: 'такой обход. очень хорошо', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ФИЛЬТР', 'НАСТРОЙКИ'], strategies: 'Выбор', strategiesSub: 'такой выбор стратегий', apps: 'Фильтр' },
     win98: { brand: 'ByeByeDPI.exe', off: 'Обнаружена блокировка', on: 'Блокировка успешно обойдена!', subOff: 'Сайты недоступны. Хотите попытаться обойти?', subOn: 'Можно открывать сайты.', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Свойства соединения', strategiesSub: 'Выберите стратегию обхода.', apps: 'Фильтр приложений', tune: 'Подбор стратегий' },
-    impact: { brand: 'BYEBYEDPI', off: 'ДОСТУП ЗАКРЫТ', on: 'ДОСТУП ОТКРЫТ', subOff: 'VPN · сеть не обработана', tabs: ['ДОСТУП', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
+    impact: { brand: 'BYEBYEDPI', off: 'КОГДА ЛЮБИМОЕ ПРИЛОЖЕНИЕ ЗАБЛОКИРОВАЛИ', on: 'ЗАБЛОКИРОВАЛИ?', subOff: 'НО ОБХОД ПОКА ВЫКЛЮЧЕН', subOn: 'НЕ СЕГОДНЯ', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'ЛУЧШИЙ РЕЗУЛЬТАТ' },
     sigma: { brand: 'BYEBYEDPI', off: 'ОБЫЧНЫЙ ЧЕЛОВЕК', on: 'СИГМА', subOff: '«Блокировки — это судьба». Так думают слабые.', subOn: 'Блокировка обойдена. Без лишних слов.', tabs: ['ГЛАВНАЯ', 'РЕЙТИНГ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'РЕЙТИНГ СТРАТЕГИЙ', strategiesSub: 'Лучший результат — это шум для остальных.' }
   };
 
@@ -153,6 +153,7 @@
   function render() {
     if (!state) return;
     applyThemeMeta();
+    document.body.classList.toggle('is-on', bool(state.running));
     renderNav();
     // Only the visible screen is rebuilt: hidden screens are refreshed when the
     // user opens them, which keeps taps and preference changes responsive.
@@ -184,6 +185,11 @@
       ? (m.subOn || 'Обход активен · ' + state.proxy)
       : (m.subOff || 'Нажмите, чтобы подключиться');
     $('powerBtn').classList.toggle('on', running);
+    const hasScene = !!(window.Scenes && Scenes.has(state.theme));
+    document.body.classList.toggle('has-scene', hasScene);
+    if (hasScene) $('powerBtn').setAttribute('data-scene', state.theme);
+    else $('powerBtn').removeAttribute('data-scene');
+    $('scene').innerHTML = hasScene ? Scenes.hero(state.theme, running, state) : '';
     $('homeStrategyName').textContent = state.strategyName || 'Не выбрана';
     $('homeStrategyCmd').textContent = state.strategyCmd || '—';
     $('chipProxy').textContent = state.proxy;
@@ -266,7 +272,7 @@
       $('bestSub').textContent = 'проверка ещё не запускалась';
     }
 
-    list.innerHTML = items.length ? items.map((s) => {
+    list.innerHTML = items.length ? items.map((s, idx) => {
       const active = s.cmd === state.strategyCmd;
       const tested = !!s.tested;
       const done = Number(s.done || 0);
@@ -274,14 +280,21 @@
       const pct = denom > 0 ? Math.round(Number(s.score || 0) * 100 / denom) : 0;
       const running = !!s.running && !done;
       const tone = !tested ? 'none' : pct >= 90 ? 'good' : pct >= 50 ? 'mid' : 'bad';
+      const th = state.theme;
+      const verdict = window.Scenes ? Scenes.verdict(th, pct, tested && denom > 0) : '';
+      const vtone = window.Scenes ? Scenes.verdictTone(th, pct) : '';
+      const rank = window.Scenes ? Scenes.rank(th, idx) : '';
       return `
       <button class="strategy-row ${active ? 'active' : ''} ${s.running ? 'running' : ''}"
-              data-action="apply-row" data-cmd="${esc(s.cmd)}">
+              data-action="apply-row" data-cmd="${esc(s.cmd)}" data-tone="${tone}" style="--p:${tested ? pct : 0}">
+        <span class="rank">${esc(rank)}</span>
         <span class="strategy-cmd mono">${esc(s.cmd)}</span>
+        <span class="seg"><i></i></span>
         <span class="strategy-metric">
           <span class="strategy-frac ${tone}">${tested ? (running ? '0/0' : Number(s.score || 0) + '/' + denom) : '—'}</span>
           <span class="strategy-score ${tone}">${tested && denom > 0 ? pct + '%' : '—'}</span>
         </span>
+        <span class="verdict ${vtone}">${esc(verdict)}</span>
       </button>`;
     }).join('') : `
       <div class="empty">
@@ -306,13 +319,14 @@
     const q = appsQuery.trim().toLowerCase();
     const apps = (state.apps || []).filter(a =>
       !q || (a.label || '').toLowerCase().includes(q) || (a.pkg || '').toLowerCase().includes(q));
-    list.innerHTML = apps.map(a => `
+    list.innerHTML = apps.map((a, idx) => `
       <button class="row-card app ${selectedApps.has(a.pkg) ? 'selected' : ''}"
-              data-action="app" data-pkg="${esc(a.pkg)}">
+              data-action="app" data-pkg="${esc(a.pkg)}" style="--i:${idx};--c:${hashColor(a.pkg)}">
         <img class="app-icon" alt="" src="${a.icon || PIXEL}" ${a.icon ? '' : `data-icon="${esc(a.pkg)}"`}>
         <span class="grow">
           <span class="title">${esc(a.label)}</span>
           <span class="sub mono">${esc(a.pkg)}</span>
+          <span class="tag">${window.Scenes ? Scenes.appTag(state.theme, selectedApps.has(a.pkg)) : ''}</span>
         </span>
         <span class="check">${selectedApps.has(a.pkg) ? '✓' : ''}</span>
       </button>`).join('') || '<div class="empty"><p>Ничего не найдено</p></div>';
