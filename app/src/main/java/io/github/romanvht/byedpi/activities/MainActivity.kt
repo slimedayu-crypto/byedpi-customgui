@@ -244,6 +244,14 @@ class MainActivity : BaseActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_web_interface -> {
+                getPreferences().edit { putBoolean(WebUiActivity.PREF_NATIVE_INTERFACE, false) }
+                startActivity(Intent(this, WebUiActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                finish()
+                true
+            }
+
             R.id.action_diagnostics -> {
                 showDiagnostics()
                 true

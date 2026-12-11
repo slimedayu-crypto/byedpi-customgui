@@ -18,12 +18,15 @@ import android.util.Base64
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
@@ -57,7 +60,16 @@ import org.json.JSONObject
  * through [Bridge]; heavier sub-screens (editors, domain lists, strategy testing) stay native.
  */
 class WebUiActivity : AppCompatActivity() {
-    private lateinit var webView: WebView
+    private var webView: WebView? = null
+    private var receiverRegistered = false
+    private var pageReady = false
+    private var lastStatePush = 0L
+    private val refreshPage = Runnable {
+        val view = webView ?: return@Runnable
+        lastStatePush = android.os.SystemClock.elapsedRealtime()
+        val json = JSONObject.quote(buildState().toString())
+        view.evaluateJavascript("window.UI && UI.refresh($json)", null)
+    }
     private lateinit var historyUtils: HistoryUtils
     private val appIconCache = HashMap<String, String>()
 
@@ -86,6 +98,10 @@ class WebUiActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (getPreferences().getBoolean(PREF_NATIVE_INTERFACE, false)) {
+            openNativeInterface()
+            return
+        }
         historyUtils = HistoryUtils(this)
 
         val themeName = getPreferences().getStringNotNull("app_theme", "system")
@@ -101,7 +117,15 @@ class WebUiActivity : AppCompatActivity() {
             androidx.core.content.ContextCompat.getColor(this, bgValue.resourceId)
         } else bgValue.data
 
-        webView = WebView(this).apply {
+        val view = try {
+            WebView(this)
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Unable to initialize WebView", error)
+            openNativeInterface()
+            return
+        }
+        webView = view
+        view.apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -115,25 +139,68 @@ class WebUiActivity : AppCompatActivity() {
             if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
             addJavascriptInterface(Bridge(), "Native")
             webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    pushState()
-                    pushTune(TestService.state.value)
+                override fun onPageFinished(view: WebView, url: String?) {
+                    if (view !== webView || url != HOME_URL) return
+                    view.evaluateJavascript("Boolean(window.UI && UI.ready)") { result ->
+                        if (view !== webView) return@evaluateJavascript
+                        if (result != "true") {
+                            Log.w(TAG, "Web UI did not start")
+                            openNativeInterface()
+                            return@evaluateJavascript
+                        }
+                        pageReady = true
+                        pushState()
+                        pushTune(TestService.state.value)
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
+                ) {
+                    if (request.isForMainFrame) handlePageError(view, request.url.toString())
+                }
+
+                @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+                override fun onReceivedError(
+                    view: WebView,
+                    errorCode: Int,
+                    description: String?,
+                    failingUrl: String?
+                ) {
+                    handlePageError(view, failingUrl)
+                }
+
+                @RequiresApi(Build.VERSION_CODES.O)
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: RenderProcessGoneDetail
+                ): Boolean {
+                    if (view !== webView) return false
+                    Log.w(TAG, "WebView renderer exited (crashed: ${detail.didCrash()})")
+                    openNativeInterface()
+                    return true
                 }
 
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest
                 ): Boolean {
-                    val target = request.url
-                    if (target.scheme == "file") return false
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, target)) }
+                    if (request.isForMainFrame && request.hasGesture()) openExternalUrl(request.url)
+                    return true
+                }
+
+                @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                    openExternalUrl(Uri.parse(url))
                     return true
                 }
             }
-            loadUrl("file:///android_asset/webui/index.html")
         }
 
-        setContentView(webView)
+        setContentView(view)
+        view.loadUrl(HOME_URL)
 
         lifecycleScope.launch {
             TestService.loadResults(this@WebUiActivity)
@@ -158,12 +225,14 @@ class WebUiActivity : AppCompatActivity() {
             registerReceiver(receiver, filter)
         }
 
+        receiverRegistered = true
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                webView.evaluateJavascript(
+                val activeView = webView ?: return
+                activeView.evaluateJavascript(
                     "(function(){if(window.UI&&window.UI.back())return '1';return '0';})()"
                 ) { result ->
-                    if (result != "\"1\"") {
+                    if (activeView === webView && result != "\"1\"") {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
                         isEnabled = true
@@ -185,6 +254,7 @@ class WebUiActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (webView == null) return
         ServiceManager.refresh(this)
         getPreferences().registerOnSharedPreferenceChangeListener(prefsListener)
         pushState()
@@ -196,34 +266,47 @@ class WebUiActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (receiverRegistered) unregisterReceiver(receiver)
+        destroyWebView()
         super.onDestroy()
-        unregisterReceiver(receiver)
-        webView.destroy()
     }
 
-    private var statePushPending = false
+    private fun handlePageError(view: WebView, url: String?) {
+        if (view !== webView || url != HOME_URL) return
+        Log.w(TAG, "Unable to load the bundled web UI")
+        openNativeInterface()
+    }
+
+    private fun openNativeInterface() {
+        destroyWebView()
+        if (isFinishing || isDestroyed) return
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        finish()
+    }
+
+    private fun destroyWebView() {
+        val view = webView ?: return
+        webView = null
+        pageReady = false
+        view.removeCallbacks(refreshPage)
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
+    }
+
+    private fun openExternalUrl(uri: Uri) {
+        if (uri.scheme == "https" || uri.scheme == "http") {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+        }
+    }
 
     private fun pushState() {
         runOnUiThread {
-            if (!::webView.isInitialized) return@runOnUiThread
-            val now = android.os.SystemClock.elapsedRealtime()
-            // Several broadcasts (status, network, prefs) often arrive at once;
-            // coalesce them so the web layer does not rebuild the UI repeatedly.
-            if (now - lastStatePush < 120L) {
-                if (statePushPending) return@runOnUiThread
-                statePushPending = true
-                webView.postDelayed({
-                    statePushPending = false
-                    if (!::webView.isInitialized) return@postDelayed
-                    lastStatePush = android.os.SystemClock.elapsedRealtime()
-                    val json = JSONObject.quote(buildState().toString())
-                    webView.evaluateJavascript("window.UI && UI.refresh($json)", null)
-                }, 130L)
-                return@runOnUiThread
-            }
-            lastStatePush = now
-            val json = JSONObject.quote(buildState().toString())
-            webView.evaluateJavascript("window.UI && UI.refresh($json)", null)
+            val view = webView ?: return@runOnUiThread
+            if (!pageReady) return@runOnUiThread
+            val elapsed = android.os.SystemClock.elapsedRealtime() - lastStatePush
+            view.removeCallbacks(refreshPage)
+            if (elapsed < 120L) view.postDelayed(refreshPage, 120L - elapsed)
+            else refreshPage.run()
         }
     }
 
@@ -247,7 +330,6 @@ class WebUiActivity : AppCompatActivity() {
         }
     }
 
-    private var lastStatePush = 0L
     private val builtinCommands: List<String> by lazy {
         runCatching {
             assets.open("proxytest_strategies.list").bufferedReader().use { it.readText() }
@@ -310,7 +392,9 @@ class WebUiActivity : AppCompatActivity() {
             put("autoConnect", prefs.getBoolean("auto_connect", false))
             put("autoStart", prefs.getBoolean("autostart", false))
             put("filterMode", prefs.getStringNotNull("applist_type", "disable"))
-            put("selectedCount", prefs.getStringSet("selected_apps", emptySet())?.size ?: 0)
+            val selectedApps = prefs.getStringSet("selected_apps", emptySet()).orEmpty()
+            put("selectedCount", selectedApps.size)
+            put("selectedApps", JSONArray(selectedApps))
             put("version", BuildConfig.VERSION_NAME)
             put("strategies", JSONArray().apply {
                 allCommands.take(48).forEach { pair ->
@@ -343,17 +427,9 @@ class WebUiActivity : AppCompatActivity() {
         }
     }
 
-    /** Apps are requested separately: their icons make the state payload too heavy. */
     private fun appsJson(): String = JSONArray().apply {
-        val selected = getPreferences().getStringSet("selected_apps", emptySet()) ?: emptySet()
-        queryApps(selected).forEach { app ->
-            put(JSONObject().apply {
-                put("label", app.first)
-                put("pkg", app.second)
-                put("selected", app.third)
-                // Icons are decoded lazily by the page so the first paint is instant.
-                put("icon", if (app.third) iconData(app.second) else "")
-            })
+        queryApps().forEach { (label, pkg) ->
+            put(JSONObject().put("label", label).put("pkg", pkg))
         }
     }.toString()
 
@@ -377,13 +453,10 @@ class WebUiActivity : AppCompatActivity() {
     }
 
     private fun pushTune(state: TestState) {
-        if (!::webView.isInitialized) return
-        val payload = buildTune(state).toString()
-        webView.post {
-            webView.evaluateJavascript(
-                "window.UI && UI.tune(${JSONObject.quote(payload)})", null
-            )
-        }
+        val view = webView ?: return
+        if (!pageReady) return
+        val payload = JSONObject.quote(buildTune(state).toString())
+        view.evaluateJavascript("window.UI && UI.tune($payload)", null)
     }
 
     private fun buildTune(state: TestState): JSONObject {
@@ -425,7 +498,7 @@ class WebUiActivity : AppCompatActivity() {
     /** Command strings come from different sources; compare them whitespace-insensitively. */
     private fun normCmd(cmd: String): String = cmd.trim().replace(Regex("\\s+"), " ")
 
-    private fun queryApps(selected: Set<String>): List<Triple<String, String, Boolean>> {
+    private fun queryApps(): List<Pair<String, String>> {
         // PackageManager lookups are expensive on cold cache; the installed app
         // list does not change while the screen is open, so keep it around.
         val cached = appLabelCache ?: run {
@@ -448,7 +521,7 @@ class WebUiActivity : AppCompatActivity() {
             appLabelCache = list
             list
         }
-        return cached.map { Triple(it.first, it.second, selected.contains(it.second)) }
+        return cached
     }
 
     private inner class Bridge {
@@ -494,10 +567,7 @@ class WebUiActivity : AppCompatActivity() {
                             recreate()
                         }
                     }
-                    else -> {
-                        prefs.edit { putString(key, value) }
-                        if (key == "applist_type") restartIfRunning()
-                    }
+                    "byedpi_mode", "dns_ip" -> prefs.edit { putString(key, value) }
                 }
                 pushState()
             }
@@ -553,11 +623,17 @@ class WebUiActivity : AppCompatActivity() {
                     "blacklist" -> "blacklist"
                     else -> "disable"
                 }
-                getPreferences().edit {
-                    putStringSet("selected_apps", selected)
-                    putString("applist_type", filter)
+                if (filter == "whitelist" && selected.isEmpty()) return@runOnUiThread
+                val prefs = getPreferences()
+                if (filter != prefs.getString("applist_type", "disable") ||
+                    selected != prefs.getStringSet("selected_apps", emptySet()).orEmpty()
+                ) {
+                    prefs.edit {
+                        putStringSet("selected_apps", selected)
+                        putString("applist_type", filter)
+                    }
+                    restartIfRunning()
                 }
-                restartIfRunning()
                 pushState()
             }
         }
@@ -585,6 +661,10 @@ class WebUiActivity : AppCompatActivity() {
                         .putExtra("open_fragment", "domain_lists"))
                     "test" -> startActivity(Intent(this@WebUiActivity, TestActivity::class.java))
                     "appfilter" -> startActivity(Intent(this@WebUiActivity, AppFilterActivity::class.java))
+                    "native" -> {
+                        getPreferences().edit { putBoolean(PREF_NATIVE_INTERFACE, true) }
+                        openNativeInterface()
+                    }
                 }
             }
         }
@@ -592,7 +672,7 @@ class WebUiActivity : AppCompatActivity() {
         @JavascriptInterface
         fun openUrl(url: String) {
             runOnUiThread {
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                openExternalUrl(Uri.parse(url))
             }
         }
 
@@ -602,7 +682,11 @@ class WebUiActivity : AppCompatActivity() {
         }
     }
 
-    private companion object {
+    companion object {
+        const val PREF_NATIVE_INTERFACE = "prefer_native_interface"
+        private const val TAG = "WebUiActivity"
+        private const val HOME_URL = "file:///android_asset/webui/index.html"
+
         private val LIGHT_UI_THEMES = setOf(
             "light", "minimal", "brutal", "stamp", "metro", "bricks", "doge", "win98"
         )

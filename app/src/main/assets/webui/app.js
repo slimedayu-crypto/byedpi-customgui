@@ -90,7 +90,7 @@
   let tab = 'home';
   let pendingTheme = null;
   let themeGroup = 'styles';
-  let selectedApps = new Set();
+  let appsDraft = null;
   let appsQuery = '';
   let tuneState = null;
 
@@ -112,7 +112,8 @@
       proxy: '127.0.0.1:1080', strategyCmd: '-q2 -s2 -s3+s -r3 -s4 -r4 -s5+s',
       strategyName: 'Сигма', cmdEnabled: true, animations: true, dnsIp: '1.1.1.1',
       ipv6: false, autoStrategy: false, autoConnect: false, autoStart: false,
-      filterMode: 'blacklist', selectedCount: 2, version: 'debug',
+      filterMode: 'blacklist', selectedCount: 2,
+      selectedApps: ['com.zhiliaoapp.musically', 'org.telegram.messenger'], version: 'debug',
       strategies: [
         { name: 'Сигма', cmd: '-q2 -s2 -s3+s -r3 -s4 -r4 -s5+s' },
         { name: 'Бета', cmd: '-d1 -s3+s -a1' },
@@ -140,12 +141,28 @@
     return appsCache || [];
   }
 
-  function applyState(raw) {
+  function sameAppFilter(draft) {
+    const saved = new Set(state.selectedApps || []);
+    return saved.size === draft.packages.size && draft.mode === state.filterMode &&
+      Array.from(draft.packages).every(pkg => saved.has(pkg));
+  }
+
+  function editAppFilter() {
+    if (!appsDraft) {
+      appsDraft = { mode: state.filterMode, packages: new Set(state.selectedApps || []) };
+    }
+    return appsDraft;
+  }
+
+  function applyState(raw, restoreTab = false) {
     try { state = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { console.error(e); return; }
     if (!state || !state.theme) return;
-    if (!state.apps || !state.apps.length) state.apps = loadApps();
-    else appsCache = state.apps;
-    selectedApps = new Set((state.apps || []).filter(a => a.selected).map(a => a.pkg));
+    if (state.apps) appsCache = state.apps;
+    if (appsDraft && sameAppFilter(appsDraft)) appsDraft = null;
+    if (restoreTab) {
+      const saved = state.tab === 'editor' || state.tab === 'tune' ? 'strategies' : state.tab;
+      if (['home', 'strategies', 'apps', 'settings'].includes(saved)) tab = saved;
+    }
     document.body.className = 'theme-' + state.theme + (bool(state.animations) ? '' : ' no-anim');
     render();
   }
@@ -304,25 +321,33 @@
   }
 
   function renderApps() {
-    const mode = state.filterMode === 'whitelist' ? 'whitelist'
-      : state.filterMode === 'blacklist' ? 'blacklist' : 'disable';
+    const { mode, packages: selectedApps } = appsDraft || {
+      mode: state.filterMode, packages: new Set(state.selectedApps || [])
+    };
     document.querySelectorAll('#appsMode button').forEach(b => {
-      b.classList.toggle('active', b.dataset.mode === mode);
+      const active = b.dataset.mode === mode;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
     });
-    $('appsHint').textContent = mode === 'whitelist'
-      ? 'Обрабатываются только выбранные приложения'
-      : mode === 'blacklist'
-        ? 'Выбранные приложения идут напрямую, остальные обрабатываются'
-        : 'Обрабатываются все приложения';
+    const changed = appsDraft && !sameAppFilter(appsDraft);
+    const needsApps = mode === 'whitelist' && selectedApps.size === 0;
+    $('appsApply').disabled = !changed || needsApps;
+    $('appsHint').textContent = needsApps ? 'Выберите хотя бы одно приложение'
+      : changed ? 'Есть несохранённые изменения'
+      : mode === 'whitelist' ? 'Обрабатываются только выбранные приложения'
+      : mode === 'blacklist' ? 'Выбранные приложения идут напрямую, остальные обрабатываются'
+      : 'Обрабатываются все приложения';
+    const installed = loadApps();
     const list = $('appsList');
     const scroll = list.scrollTop;
     const q = appsQuery.trim().toLowerCase();
-    const apps = (state.apps || []).filter(a =>
+    const apps = installed.filter(a =>
       !q || (a.label || '').toLowerCase().includes(q) || (a.pkg || '').toLowerCase().includes(q));
     list.innerHTML = apps.map((a, idx) => `
       <button class="row-card app ${selectedApps.has(a.pkg) ? 'selected' : ''}"
-              data-action="app" data-pkg="${esc(a.pkg)}" style="--i:${idx};--c:${hashColor(a.pkg)}">
-        <img class="app-icon" alt="" src="${a.icon || PIXEL}" ${a.icon ? '' : `data-icon="${esc(a.pkg)}"`}>
+              data-action="app" data-pkg="${esc(a.pkg)}" aria-pressed="${selectedApps.has(a.pkg)}"
+              style="--i:${idx};--c:${hashColor(a.pkg)}">
+        <img class="app-icon" alt="" src="${icons.get(a.pkg) || PIXEL}" ${icons.has(a.pkg) ? '' : `data-icon="${esc(a.pkg)}"`}>
         <span class="grow">
           <span class="title">${esc(a.label)}</span>
           <span class="sub mono">${esc(a.pkg)}</span>
@@ -334,13 +359,18 @@
     fillIcons();
     document.querySelectorAll('[data-quick]').forEach(chip => {
       const pkgs = QUICK_APPS[chip.dataset.quick] || [];
-      chip.classList.toggle('selected', pkgs.some(p => selectedApps.has(p)));
+      const visiblePackages = pkgs.filter(pkg => installed.some(app => app.pkg === pkg));
+      const active = mode !== 'disable' && visiblePackages.length > 0 &&
+        visiblePackages.every(pkg => selectedApps.has(pkg));
+      chip.classList.toggle('selected', active);
+      chip.setAttribute('aria-pressed', String(active));
     });
   }
 
   // Icons arrive on demand from the Android side. Asking for only the rows that
   // are actually visible keeps the first paint and scrolling smooth.
   const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  const icons = new Map();
   let iconBudget = 0;
   function fillIcons() {
     const pending = document.querySelectorAll('#appsList img[data-icon]');
@@ -349,6 +379,7 @@
       const pkg = img.getAttribute('data-icon');
       img.removeAttribute('data-icon');
       const src = call('icon', pkg);
+      icons.set(pkg, src || PIXEL);
       if (src) img.src = src;
     });
     iconBudget = pending.length - slice.length;
@@ -472,6 +503,7 @@
       ${rowLink('test', 'Подбор стратегий', 'Проверка доменов и стратегий')}
       ${rowLink('domains', 'Списки доменов', 'Пользовательские списки')}
       <div class="cat">ОФОРМЛЕНИЕ</div>
+      ${rowLink('native', 'Нативный интерфейс', 'Открывать приложение без WebView')}
       ${rowSwitch('theme_animations', 'Анимации темы', 'Появление, нажатия, кнопка питания', anims)}
       <div class="cat">О ПРИЛОЖЕНИИ</div>
       ${rowLink('license', 'Лицензия', 'GNU General Public License v3.0')}
@@ -769,24 +801,18 @@
       setTimeout(refresh, 250); return;
     }
     if (action === 'app') {
+      const draft = editAppFilter();
       const pkg = act.dataset.pkg;
-      if (selectedApps.has(pkg)) selectedApps.delete(pkg); else selectedApps.add(pkg);
-      act.classList.toggle('selected', selectedApps.has(pkg));
-      act.querySelector('.check').textContent = selectedApps.has(pkg) ? '✓' : '';
-      // Choosing apps means "process only these" unless the user is on the
-      // blacklist screen, where the selected apps are the ones that bypass.
-      if (state.filterMode !== 'blacklist') {
-        state.filterMode = selectedApps.size > 0 ? 'whitelist' : 'disable';
+      if (draft.mode === 'disable') draft.mode = 'whitelist';
+      if (draft.packages.has(pkg)) draft.packages.delete(pkg);
+      else draft.packages.add(pkg);
+      const hadFocus = document.activeElement === act;
+      renderApps();
+      if (hadFocus) {
+        const row = Array.from($('appsList').querySelectorAll('[data-pkg]'))
+          .find(button => button.dataset.pkg === pkg);
+        if (row) row.focus({ preventScroll: true });
       }
-      document.querySelectorAll('#appsMode button').forEach(b => {
-        b.classList.toggle('active', b.dataset.mode === state.filterMode);
-      });
-      $('appsHint').textContent = state.filterMode === 'whitelist'
-        ? 'Выбрано приложений: ' + selectedApps.size + ' · остальные идут напрямую'
-        : state.filterMode === 'blacklist'
-          ? 'Выбрано напрямую: ' + selectedApps.size + ' · остальные обрабатываются'
-          : 'Обрабатываются все приложения';
-      return;
     }
   });
 
@@ -795,20 +821,14 @@
   });
 
   $('appsApply').addEventListener('click', () => {
-    const mode = state.filterMode === 'whitelist' ? 'whitelist'
-      : state.filterMode === 'blacklist' ? 'blacklist' : 'disable';
-    call('setApps', JSON.stringify(Array.from(selectedApps)), mode);
-    call('toast', 'Приложения сохранены');
-    setTimeout(refresh, 400);
+    if (!appsDraft || $('appsApply').disabled) return;
+    $('appsApply').disabled = true;
+    call('setApps', JSON.stringify(Array.from(appsDraft.packages)), appsDraft.mode);
   });
 
   document.querySelectorAll('#appsMode button').forEach(btn => btn.addEventListener('click', () => {
-    if (btn.dataset.mode === 'whitelist' && selectedApps.size === 0) {
-      call('toast', 'Сначала выберите приложения');
-      return;
-    }
-    call('setPref', 'applist_type', btn.dataset.mode);
-    setTimeout(refresh, 150);
+    editAppFilter().mode = btn.dataset.mode;
+    renderApps();
   }));
 
   // Quick presets from the "circle of trust" mockups: pick the apps people
@@ -822,23 +842,19 @@
   };
   document.querySelectorAll('[data-quick]').forEach(chip => chip.addEventListener('click', () => {
     const pkgs = QUICK_APPS[chip.dataset.quick] || [];
-    const installed = pkgs.filter(p => (state.apps || []).some(a => a.pkg === p));
+    const installed = pkgs.filter(pkg => loadApps().some(app => app.pkg === pkg));
     if (!installed.length) {
       call('toast', 'Приложение не установлено');
       return;
     }
-    // A quick preset always means «пустить это приложение через обход». Even if
-    // it was previously in the «Все, кроме» list, switch the mode to «Только
-    // выбранные» — otherwise the app keeps bypassing the proxy and stays
-    // blocked (that is exactly what happened with TikTok).
-    const allSelected = installed.every(p => selectedApps.has(p)) &&
-      state.filterMode === 'whitelist';
-    installed.forEach(p => { if (allSelected) selectedApps.delete(p); else selectedApps.add(p); });
-    state.filterMode = selectedApps.size ? 'whitelist' : 'disable';
+    const draft = editAppFilter();
+    if (draft.mode === 'disable') draft.mode = 'whitelist';
+    const allSelected = installed.every(pkg => draft.packages.has(pkg));
+    installed.forEach(pkg => {
+      if (allSelected) draft.packages.delete(pkg);
+      else draft.packages.add(pkg);
+    });
     renderApps();
-    call('setApps', JSON.stringify(Array.from(selectedApps)), state.filterMode);
-    call('toast', allSelected ? 'Приложение убрано' : 'Добавлено в обход');
-    setTimeout(refresh, 400);
   }));
 
   $('appsSearch').addEventListener('input', (e) => {
@@ -890,20 +906,11 @@
   /* ---------- boot ---------- */
 
   function boot() {
-    const raw = call('state');
-    if (raw) {
-      applyState(raw);
-      const saved = (state && state.tab) || 'home';
-      // The state we just applied is fresh; avoid a second bridge round-trip
-      // and a second render during startup.
-      tab = (saved === 'tune' || saved === 'editor') ? 'strategies' : saved;
-      if (state) state.tab = tab;
-      call('setTab', tab);
-      render();
-    } else {
-      applyState(demoState());
-      switchTab('home');
-    }
+    const native = bridge();
+    const raw = native ? call('state') : demoState();
+    if (!raw) return;
+    applyState(raw, true);
+    window.UI.ready = Boolean(state && state.theme);
   }
 
   let tuneQueued = false;

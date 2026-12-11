@@ -88,7 +88,7 @@
     <section class="screen" id="screen-apps">
       <div class="page-head">
         <h2 id="appsTitle">Приложения</h2>
-        <p class="muted" id="appsHint">Обрабатываются все приложения</p>
+        <p class="muted" id="appsHint" role="status">Обрабатываются все приложения</p>
       </div>
       <div class="segmented" id="appsMode">
         <button data-mode="whitelist">Только выбранные</button>
@@ -103,11 +103,11 @@
         <button class="chip" data-quick="2gis">2ГИС</button>
         <button class="chip" data-quick="anixart">Anixart</button>
       </div>
-      <input class="search" id="appsSearch" placeholder="Поиск приложений" autocomplete="off">
+      <input class="search" id="appsSearch" aria-label="Поиск приложений" placeholder="Поиск приложений" autocomplete="off">
       <div class="list apps" id="appsList"></div>
       <div class="spacer"></div>
       <div class="actions">
-        <button class="btn primary" id="appsApply">Применить</button>
+        <button class="btn primary" id="appsApply" disabled>Применить</button>
       </div>
     </section>
 
