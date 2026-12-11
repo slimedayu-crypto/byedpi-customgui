@@ -39,9 +39,10 @@ jobs:
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           "$TOOLS/apksigner" verify --min-sdk-version 33 --max-sdk-version 33 --verbose "$APK"
           "$TOOLS/aapt" dump badging "$APK" > apk-metadata.txt
-          rg "^package: name='io.github.romanvht.byedpi.preview'" apk-metadata.txt
-          rg "^native-code:.*'arm64-v8a'.*'armeabi-v7a'" apk-metadata.txt
-          rg "^sdkVersion:" apk-metadata.txt
+          grep -E "^package: name='io.github.romanvht.byedpi.preview'" apk-metadata.txt
+          grep -E "^native-code:.*'arm64-v8a'" apk-metadata.txt
+          grep -E "^native-code:.*'armeabi-v7a'" apk-metadata.txt
+          grep -E "^sdkVersion:" apk-metadata.txt
           cp "$APK" ByeByeDPI-Preview-A32.apk
 
       - uses: actions/upload-artifact@v4
