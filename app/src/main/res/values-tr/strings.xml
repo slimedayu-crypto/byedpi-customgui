@@ -1,4 +1,11 @@
 <resources>
+    <string name="connection_active">Bağlı</string>
+    <string name="connection_inactive">Bağlı değil</string>
+    <string name="interface_choice_title">Arayüzü seçin</string>
+    <string name="interface_choice_summary">Seçiminiz kaydedilir. Arayüz ayarlarından değiştirebilirsiniz.</string>
+    <string name="interface_web">Web</string>
+    <string name="interface_native">Yerel</string>
+    <string name="open_web_interface">Web arayüzünü aç</string>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
     <string name="app_name">ByeByeDPI</string>
     <string name="cmd_documentation">Dökümantasyon</string>

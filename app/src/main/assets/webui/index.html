@@ -5,15 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="scenes.css">
 <title>ByeByeDPI</title>
 </head>
 <body class="theme-system">
 <div id="app">
-  <div class="backdrop" aria-hidden="true"></div>
-
   <header class="topbar">
-    <span class="brand" id="brand">BYEBYEDPI</span>
+    <span class="brand"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 16h5l3-8 3 11 3-6h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>ByeBye<span>DPI</span></span>
     <button class="icon-btn" id="btnSettings" aria-label="Настройки">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.4 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.4-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.4 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1z"/></svg>
     </button>
@@ -23,49 +20,49 @@
     <!-- HOME -->
     <section class="screen active" id="screen-home">
       <div class="home">
-        <span class="sigil" id="sigil" aria-hidden="true"></span>
-        <p class="eyebrow" id="homeEyebrow">VPN · MOBILE</p>
-        <button class="core" id="powerBtn" aria-label="Подключение">
-          <span class="core-ring"></span>
-          <span class="scene" id="scene"></span>
-          <span class="core-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.2v8.6"/><path d="M6.7 6.8a7.6 7.6 0 1 0 10.6 0"/></svg></span>
-        </button>
-        <h1 class="home-title" id="homeTitle">Отключено</h1>
-        <p class="home-sub" id="homeSub">Нажмите, чтобы подключиться</p>
+        <div class="home-copy">
+          <p class="eyebrow"><span class="status-dot"></span><span id="homeEyebrow">VPN</span></p>
+          <h1 class="home-title" id="homeTitle" role="status">Отключено</h1>
+          <p class="home-sub" id="homeSub">VPN готов к запуску</p>
+          <button class="btn primary power" id="powerBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3.2v8.6"/><path d="M6.7 6.8a7.6 7.6 0 1 0 10.6 0"/></svg>
+            <span id="powerLabel">Подключить</span>
+          </button>
+        </div>
+        <div class="signal" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
       </div>
 
+      <div class="connection-details" aria-label="Параметры подключения">
+        <div class="meta"><span>Сеть</span><b id="chipNetwork">—</b></div>
+        <div class="meta"><span>Адрес прокси</span><b class="mono" id="chipProxy">—</b></div>
+        <button class="meta" data-action="open" data-screen="apps"><span>Приложения ›</span><b id="chipApps">Все</b></button>
+      </div>
+
+      <div class="section-heading"><h2>Стратегия</h2><button class="text-btn" data-action="start-tune">Подобрать</button></div>
       <button class="strategy-card" id="homeStrategy">
-        <div class="row between">
-          <span class="label">Стратегия</span>
-          <span class="chev">›</span>
-        </div>
-        <div class="strategy-name" id="homeStrategyName">Не выбрана</div>
-        <div class="strategy-cmd" id="homeStrategyCmd">—</div>
+        <span class="strategy-card-icon" aria-hidden="true">⌬</span>
+        <span class="grow">
+          <span class="strategy-name" id="homeStrategyName">Выбрать стратегию</span>
+          <code class="strategy-cmd" id="homeStrategyCmd"></code>
+        </span>
+        <span class="chev" aria-hidden="true">›</span>
       </button>
 
-      <div class="meta-chips">
-        <span class="meta"><i>Адрес</i><b id="chipProxy">127.0.0.1:1080</b></span>
-        <span class="meta"><i>Сеть</i><b id="chipNetwork">Wi-Fi</b></span>
-        <span class="meta"><i>Приложения</i><b id="chipApps">Все</b></span>
-        <span class="meta"><i>Стратегия</i><b id="chipStrategy">—</b></span>
-      </div>
-
-      <div class="best-card" id="homeBest" data-action="apply-best" hidden>
-        <div class="row between">
-          <span class="cat">РЕКОМЕНДОВАНО</span>
+      <button class="best-card" id="homeBest" data-action="apply-best" hidden>
+        <span class="row between">
+          <span class="cat">Лучший результат</span>
           <span class="best-pct" id="homeBestPct">—</span>
-        </div>
-        <div class="bar"><i id="homeBestBar"></i></div>
-        <div class="strategy-cmd mono" id="homeBestCmd">—</div>
-        <span class="best-apply">Применить одним касанием</span>
-      </div>
-      <button class="btn primary wide" data-action="start-tune">Подобрать заново</button>
+        </span>
+        <span class="bar"><i id="homeBestBar"></i></span>
+        <code class="strategy-cmd mono" id="homeBestCmd"></code>
+        <span class="best-apply" id="homeBestAction">Применить</span>
+      </button>
     </section>
 
     <!-- STRATEGIES -->
     <section class="screen" id="screen-strategies">
       <div class="page-head">
-        <button class="icon-btn" data-action="back" aria-label="Назад">←</button>
+        <button class="icon-btn" data-action="back" aria-label="На главную">←</button>
         <h2 id="strategiesTitle">Стратегии</h2>
       </div>
       <div class="best-board">
@@ -88,26 +85,24 @@
     <section class="screen" id="screen-apps">
       <div class="page-head">
         <h2 id="appsTitle">Приложения</h2>
-        <p class="muted" id="appsHint">Обрабатываются все приложения</p>
+        <p class="muted" id="appsHint" role="status">Обрабатываются все приложения</p>
       </div>
       <div class="segmented" id="appsMode">
         <button data-mode="whitelist">Только выбранные</button>
         <button data-mode="blacklist">Все, кроме</button>
         <button data-mode="disable">Все приложения</button>
       </div>
-      <p class="apps-note">«Только выбранные» — обход для отмеченных приложений. «Все, кроме» — отмеченные работают напрямую, без обхода.</p>
       <div class="chips quick-apps" id="quickApps">
-        <button class="chip" data-quick="tiktok">TikTok</button>
-        <button class="chip" data-quick="telegram">Telegram</button>
-        <button class="chip" data-quick="youtube">YouTube</button>
-        <button class="chip" data-quick="2gis">2ГИС</button>
-        <button class="chip" data-quick="anixart">Anixart</button>
+        <button class="chip" disabled data-quick="tiktok">TikTok</button>
+        <button class="chip" disabled data-quick="telegram">Telegram</button>
+        <button class="chip" disabled data-quick="youtube">YouTube</button>
+        <button class="chip" disabled data-quick="2gis">2ГИС</button>
+        <button class="chip" disabled data-quick="anixart">Anixart</button>
       </div>
-      <input class="search" id="appsSearch" placeholder="Поиск приложений" autocomplete="off">
-      <div class="list apps" id="appsList"></div>
-      <div class="spacer"></div>
-      <div class="actions">
-        <button class="btn primary" id="appsApply">Применить</button>
+      <input class="search" id="appsSearch" aria-label="Поиск приложений" placeholder="Поиск приложений" autocomplete="off">
+      <div class="list apps" id="appsList" aria-label="Установленные приложения"></div>
+      <div class="actions apps-actions">
+        <button class="btn primary" id="appsApply" disabled>Применить</button>
       </div>
     </section>
 
@@ -124,7 +119,7 @@
       </div>
       <div class="tune-best">
         <div class="cat">ЛУЧШИЙ РЕЗУЛЬТАТ</div>
-        <div class="tune-score"><b id="tuneBest">—</b><span id="tuneTotal">/32</span></div>
+        <div class="tune-score"><b id="tuneBest">—</b><span id="tuneTotal"></span></div>
         <div class="bar"><i id="tuneBar"></i></div>
         <div class="tune-best-cmd mono" id="tuneBestCmd">—</div>
       </div>
@@ -139,7 +134,7 @@
         <h2 id="editorTitle">Редактор</h2>
         <p class="muted">Своя команда ByeDPI. Пробелы и регистр важны.</p>
       </div>
-      <textarea class="cmd-input" id="cmdInput" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <textarea class="cmd-input" id="cmdInput" aria-label="Команда ByeDPI" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
       <div class="chips" id="cmdPresets"></div>
       <div class="actions">
         <button class="btn ghost" id="cmdPaste">Вставить</button>
@@ -153,13 +148,13 @@
       <div class="page-head">
         <h2 id="settingsTitle">Настройки</h2>
       </div>
-      <input class="search" id="settingsSearch" placeholder="Поиск по настройкам" autocomplete="off">
+      <input class="search" id="settingsSearch" aria-label="Поиск по настройкам" placeholder="Поиск по настройкам" autocomplete="off">
 
       <button class="theme-card" id="themeCard">
         <span class="theme-dot" id="themeDot"></span>
         <span class="theme-meta">
-          <span class="theme-title" id="themeTitle">Сигма</span>
-          <span class="theme-sub" id="themeSub">Тема · анимации включены</span>
+          <span class="theme-title" id="themeTitle">Системная</span>
+          <span class="theme-sub" id="themeSub">Внешний вид</span>
         </span>
         <span class="chev">›</span>
       </button>
@@ -182,10 +177,9 @@
 </div>
 
 <div class="overlay" id="overlay" hidden></div>
-<div class="sheet" id="sheet" hidden></div>
-<div class="toast" id="toast" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden></div>
 
-<script src="scenes.js"></script>
+
 <script src="app.js"></script>
 </body>
 </html>

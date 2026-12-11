@@ -3,9 +3,9 @@
   'use strict';
 
   const THEMES = [
-    { id: 'system', name: 'Системная', bg: '#101114', accent: '#7c8cff', group: 'system' },
-    { id: 'light', name: 'Светлая', bg: '#f4f4f6', accent: '#3f51b5', group: 'light' },
-    { id: 'dark', name: 'Тёмная', bg: '#0d0d10', accent: '#8ab4f8', group: 'dark' },
+    { id: 'system', name: 'Системная', bg: '#101513', accent: '#c9fa83', group: 'system' },
+    { id: 'light', name: 'Светлая', bg: '#f2f4ed', accent: '#306025', group: 'light' },
+    { id: 'dark', name: 'Тёмная', bg: '#101513', accent: '#c9fa83', group: 'dark' },
     { id: 'minimal', name: 'Минимал', bg: '#f7f7f7', accent: '#111111', group: 'styles' },
     { id: 'terminal', name: 'Терминал', bg: '#03130a', accent: '#39ff88', group: 'styles' },
     { id: 'bento', name: 'Бенто', bg: '#101014', accent: '#ff8fb1', group: 'styles' },
@@ -27,58 +27,6 @@
     { id: 'sigma', name: 'Сигма', bg: '#0e0d0a', accent: '#e6c268', group: 'styles' }
   ];
 
-  // Each style keeps its own voice: brand, status copy, tab names and screen titles.
-  const META = {
-    minimal: { brand: 'MINIMAL', off: 'Выключено', on: 'Включено', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
-    terminal: { brand: 'TERMINAL', off: 'НЕТ СИГНАЛА', on: 'СИГНАЛ ЕСТЬ', subOff: '> нажмите для запуска', subOn: '> туннель активен', tabs: ['УЗЕЛ', 'ПРОФИЛИ', 'МОДУЛИ', 'КОНФИГ'], strategies: 'ПРОФИЛИ', strategiesSub: 'Выберите профиль обхода.', apps: 'МОДУЛИ', settings: 'КОНФИГ' },
-    bento: { brand: 'BENTO', off: 'Не подключено', on: 'Подключено', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
-    aurora: { brand: 'AURORA', off: 'Поток погас', on: 'Сияние активно', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
-    brutal: { brand: 'БРУТАЛ', off: 'ОБХОД ВЫКЛ', on: 'ОБХОД ВКЛ', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
-    soft: { brand: 'SOFT', off: 'Тихо', on: 'Спокойно', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'] },
-    gauge: { brand: 'BYEBYEDPI', off: 'Доступ закрыт', on: 'Доступ открыт', subOff: 'VPN · сеть не обработана', subOn: 'VPN · приложения обходят блокировку', tabs: ['ДОСТУП', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Подбор', apps: 'Фильтр' },
-    dotmatrix: { brand: 'BYEBYEDPI', off: 'ОТКЛЮЧЕНО', on: 'ПОДКЛЮЧЕНО', subOff: 'VPN РЕЖИМ', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ФИЛЬТР', 'СИСТЕМА'], strategies: 'СТРАТЕГИИ', apps: 'ФИЛЬТР', settings: 'СИСТЕМА' },
-    flow: { brand: 'BYEBYEDPI', off: 'Поток остановлен', on: 'Поток идёт', subOff: 'Блокировка держит соединение', tabs: ['ГЛАВНАЯ', 'ТЕЧЕНИЯ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Течения', strategiesSub: 'Выберите течение обхода.' },
-    orbit: { brand: 'BYEBYEDPI', off: 'Орбита пуста', on: 'Орбита активна', subOff: 'Нажмите ядро, чтобы запустить обход', subOn: 'Спутники на орбите', tabs: ['ГЛАВНАЯ', 'МАНЕВРЫ', 'СПУТНИКИ', 'НАСТРОЙКИ'], strategies: 'Маневры', apps: 'Спутники' },
-    stamp: { brand: 'ByeByeDPI', off: 'Пропуск не оформлен', on: 'Доступ разрешён', subOff: 'Поставьте печать, чтобы открыть доступ', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРОПУСКА', 'ПЕЧАТЬ'], strategies: 'Стратегии', apps: 'Пропуска', settings: 'Печать' },
-    metro: { brand: 'ByeByeDPI', off: 'Линия закрыта', on: 'Линия открыта', subOff: 'Движение приостановлено', subOn: 'Составы идут', tabs: ['ГЛАВНАЯ', 'ЛИНИИ', 'СТАНЦИИ', 'НАСТРОЙКИ'], strategies: 'Линии', apps: 'Станции' },
-    tuner: { brand: 'ByeByeDPI', off: 'Эфир заглушён', on: 'Станция найдена', tabs: ['ЭФИР', 'ВОЛНЫ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Волны', strategiesSub: 'Настройте волну обхода.' },
-    bricks: { brand: 'ByeByeDPI', off: 'Стена на месте', on: 'Стена пробита', subOff: 'Блокировка держится', subOn: 'Проход открыт', tabs: ['ГЛАВНАЯ', 'КЛАДКА', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Кладка' },
-    pixel: { brand: 'BYEBYEDPI', off: 'WALL AHEAD', on: 'LEVEL CLEAR!', subOff: 'PRESS START TO BREAK THROUGH', subOn: 'POWER ON', tabs: ['START', 'RUN', 'GEAR', 'MENU'], strategies: 'RUN', strategiesSub: 'Выберите забег.', apps: 'GEAR', settings: 'MENU', tune: 'HI-SCORE' },
-    doge: { brand: 'ByeByeDPI', off: 'Не подключено', on: 'Подключено!!', subOff: 'нажми. такой старт.', subOn: 'такой обход. очень хорошо', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ФИЛЬТР', 'НАСТРОЙКИ'], strategies: 'Выбор', strategiesSub: 'такой выбор стратегий', apps: 'Фильтр' },
-    win98: { brand: 'ByeByeDPI.exe', off: 'Обнаружена блокировка', on: 'Блокировка успешно обойдена!', subOff: 'Сайты недоступны. Хотите попытаться обойти?', subOn: 'Можно открывать сайты.', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'Свойства соединения', strategiesSub: 'Выберите стратегию обхода.', apps: 'Фильтр приложений', tune: 'Подбор стратегий' },
-    impact: { brand: 'BYEBYEDPI', off: 'КОГДА ЛЮБИМОЕ ПРИЛОЖЕНИЕ ЗАБЛОКИРОВАЛИ', on: 'ЗАБЛОКИРОВАЛИ?', subOff: 'НО ОБХОД ПОКА ВЫКЛЮЧЕН', subOn: 'НЕ СЕГОДНЯ', tabs: ['ГЛАВНАЯ', 'СТРАТЕГИИ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'ЛУЧШИЙ РЕЗУЛЬТАТ' },
-    sigma: { brand: 'BYEBYEDPI', off: 'ОБЫЧНЫЙ ЧЕЛОВЕК', on: 'СИГМА', subOff: '«Блокировки — это судьба». Так думают слабые.', subOn: 'Блокировка обойдена. Без лишних слов.', tabs: ['ГЛАВНАЯ', 'РЕЙТИНГ', 'ПРИЛОЖЕНИЯ', 'НАСТРОЙКИ'], strategies: 'РЕЙТИНГ СТРАТЕГИЙ', strategiesSub: 'Лучший результат — это шум для остальных.' }
-  };
-
-  const SIGILS = {
-    dotmatrix: '▚', flow: '≈', orbit: '◎', metro: '◉', stamp: '✓', win98: '🖥',
-    pixel: '★', doge: '🐶', sigma: 'Σ', gauge: '◔', tuner: '◈', bricks: '▦',
-    terminal: '&gt;_', minimal: '·', impact: '!', brutal: '▮', bento: '▣',
-    aurora: '✦', soft: '○'
-  };
-
-  function themeMeta() {
-    return META[state && state.theme] || {};
-  }
-
-  function applyThemeMeta() {
-    const m = themeMeta();
-    if ($('brand')) $('brand').textContent = m.brand || 'BYEBYEDPI';
-    const tabs = m.tabs;
-    if (tabs) document.querySelectorAll('#tabbar .tab-label').forEach((el, i) => {
-      if (tabs[i]) el.textContent = tabs[i];
-    });
-    const set = (id, text) => { if (text && $(id)) $(id).textContent = text; };
-    set('strategiesTitle', m.strategies);
-    set('strategiesSub', m.strategiesSub);
-    set('appsTitle', m.apps);
-    set('settingsTitle', m.settings);
-    set('tuneTitle', m.tune);
-    set('editorTitle', m.editor);
-    if ($('sigil')) $('sigil').innerHTML = SIGILS[state && state.theme] || '';
-    document.body.dataset.voice = state ? state.theme : '';
-  }
-
   const DNS = [
     { id: '1.1.1.1', label: 'Cloudflare' },
     { id: '8.8.8.8', label: 'Google' },
@@ -90,9 +38,11 @@
   let tab = 'home';
   let pendingTheme = null;
   let themeGroup = 'styles';
-  let selectedApps = new Set();
+  let appsDraft = null;
   let appsQuery = '';
   let tuneState = null;
+  let editorDraft = null;
+  let sheetTrigger = null;
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v)
@@ -108,11 +58,12 @@
 
   function demoState() {
     return {
-      theme: 'sigma', tab: tab, running: false, mode: 'vpn', runMode: 'vpn',
+      theme: 'dark', tab: tab, running: false, mode: 'vpn', runMode: 'vpn',
       proxy: '127.0.0.1:1080', strategyCmd: '-q2 -s2 -s3+s -r3 -s4 -r4 -s5+s',
       strategyName: 'Сигма', cmdEnabled: true, animations: true, dnsIp: '1.1.1.1',
       ipv6: false, autoStrategy: false, autoConnect: false, autoStart: false,
-      filterMode: 'blacklist', selectedCount: 2, version: 'debug',
+      filterMode: 'blacklist', selectedCount: 2,
+      selectedApps: ['com.zhiliaoapp.musically', 'org.telegram.messenger'], version: 'debug',
       strategies: [
         { name: 'Сигма', cmd: '-q2 -s2 -s3+s -r3 -s4 -r4 -s5+s' },
         { name: 'Бета', cmd: '-d1 -s3+s -a1' },
@@ -130,45 +81,80 @@
   }
 
   let appsCache = null;
+  let appRows = new Map();
+  let renderedQuery = null;
 
   function loadApps() {
-    if (appsCache) return appsCache;
-    try {
-      const raw = call('apps');
-      if (raw) appsCache = JSON.parse(raw);
-    } catch (e) { console.error(e); }
-    return appsCache || [];
+    if (appsCache === null) {
+      appsCache = [];
+      call('requestApps');
+    }
+    return appsCache;
   }
 
-  function applyState(raw) {
-    try { state = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { console.error(e); return; }
-    if (!state || !state.theme) return;
-    if (!state.apps || !state.apps.length) state.apps = loadApps();
-    else appsCache = state.apps;
-    selectedApps = new Set((state.apps || []).filter(a => a.selected).map(a => a.pkg));
-    document.body.className = 'theme-' + state.theme + (bool(state.animations) ? '' : ' no-anim');
+  function sameAppFilter(draft) {
+    const saved = new Set(state.selectedApps || []);
+    return saved.size === draft.packages.size && draft.mode === state.filterMode &&
+      Array.from(draft.packages).every(pkg => saved.has(pkg));
+  }
+
+  function editAppFilter() {
+    if (!appsDraft) {
+      appsDraft = { mode: state.filterMode, packages: new Set(state.selectedApps || []) };
+    }
+    return appsDraft;
+  }
+
+  let lastSnapshot = '';
+  function applyState(raw, restoreTab = false) {
+    if (typeof raw === 'string' && raw === lastSnapshot) return;
+    let next;
+    try { next = typeof raw === 'string' ? JSON.parse(raw) : raw; }
+    catch (e) { console.error(e); return; }
+    if (!next || !next.theme) return;
+    lastSnapshot = typeof raw === 'string' ? raw : '';
+    const prev = state;
+    state = next;
+    if (state.apps && state.apps !== appsCache) {
+      appsCache = state.apps;
+      renderedQuery = null;
+    }
+    if (appsDraft && sameAppFilter(appsDraft)) appsDraft = null;
+    if (restoreTab) {
+      const saved = state.tab === 'editor' || state.tab === 'tune' ? 'strategies' : state.tab;
+      if (['home', 'strategies', 'apps', 'settings'].includes(saved)) tab = saved;
+    }
+    if (!prev || state.theme !== prev.theme) {
+      if (prev) document.body.classList.remove('theme-' + prev.theme);
+      document.body.classList.add('theme-' + state.theme);
+    }
+    document.body.classList.toggle('no-anim', !bool(state.animations));
     render();
   }
 
   function render() {
     if (!state) return;
-    applyThemeMeta();
     document.body.classList.toggle('is-on', bool(state.running));
     renderNav();
     // Only the visible screen is rebuilt: hidden screens are refreshed when the
     // user opens them, which keeps taps and preference changes responsive.
     if (tab === 'home') renderHome();
-    else if (tab === 'strategies' || tab === 'tune') renderStrategies();
+    else if (tab === 'strategies') {
+      renderStrategies();
+      renderInlineTune();
+    } else if (tab === 'tune') renderTune();
     else if (tab === 'apps') renderApps();
     else if (tab === 'editor') renderEditor();
     else if (tab === 'settings') renderSettings();
-    renderInlineTune();
   }
 
   function renderNav() {
-    const activeTab = tab === 'tune' ? 'strategies' : tab;
+    const activeTab = tab === 'tune' || tab === 'editor' ? 'strategies' : tab;
     document.querySelectorAll('#tabbar .tab').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === activeTab);
+      const active = btn.dataset.tab === activeTab;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
     document.querySelectorAll('.screen').forEach(s => {
       s.classList.toggle('active', s.id === 'screen-' + tab);
@@ -177,23 +163,16 @@
 
   function renderHome() {
     const running = bool(state.running);
-    const m = themeMeta();
-    $('homeEyebrow').textContent = (state.mode === 'vpn' ? 'VPN' : 'PROXY') +
-      (running ? ' · ' + (state.runMode === 'proxy' ? 'PROXY' : 'VPN') : ' · НЕ ПОДКЛЮЧЕНО');
-    $('homeTitle').textContent = running ? (m.on || 'Подключено') : (m.off || 'Отключено');
-    $('homeSub').textContent = running
-      ? (m.subOn || 'Обход активен · ' + state.proxy)
-      : (m.subOff || 'Нажмите, чтобы подключиться');
+    const mode = (running ? state.runMode : state.mode) === 'proxy' ? 'Proxy' : 'VPN';
+    $('homeEyebrow').textContent = mode;
+    $('homeTitle').textContent = running ? 'Подключено' : 'Отключено';
+    $('homeSub').textContent = running ? 'Соединение активно' : mode + ' готов к запуску';
     $('powerBtn').classList.toggle('on', running);
-    const hasScene = !!(window.Scenes && Scenes.has(state.theme));
-    document.body.classList.toggle('has-scene', hasScene);
-    if (hasScene) $('powerBtn').setAttribute('data-scene', state.theme);
-    else $('powerBtn').removeAttribute('data-scene');
-    $('scene').innerHTML = hasScene ? Scenes.hero(state.theme, running, state) : '';
-    $('homeStrategyName').textContent = state.strategyName || 'Не выбрана';
-    $('homeStrategyCmd').textContent = state.strategyCmd || '—';
-    $('chipProxy').textContent = state.proxy;
-    $('chipNetwork').textContent = state.network || 'Сеть';
+    $('powerLabel').textContent = running ? 'Отключить' : 'Подключить';
+    $('homeStrategyName').textContent = state.strategyName || (state.strategyCmd ? 'Текущая команда' : 'Выбрать стратегию');
+    $('homeStrategyCmd').textContent = state.strategyCmd || '';
+    $('chipProxy').textContent = state.proxy || '—';
+    $('chipNetwork').textContent = state.network || '—';
     const n = Number(state.selectedCount || 0);
     const bySelected = state.filterMode === 'whitelist';
     const byExcluded = state.filterMode === 'blacklist';
@@ -202,14 +181,15 @@
       : bySelected
         ? (n === 0 ? 'Не выбраны' : 'Выбрано ' + n)
         : 'Все';
-    $('chipStrategy').textContent = state.strategyName || (state.strategyCmd ? 'Своя' : '—');
 
     const best = state.best || null;
     const bestCard = $('homeBest');
     if (best && best.cmd) {
       bestCard.hidden = false;
       bestCard.dataset.cmd = best.cmd;
-      bestCard.classList.toggle('selected', best.cmd === state.strategyCmd);
+      const active = normCmd(best.cmd) === normCmd(state.strategyCmd);
+      bestCard.disabled = active;
+      $('homeBestAction').textContent = active ? 'Уже применяется' : 'Применить';
       $('homeBestPct').textContent = (best.percent || 0) + '% · ' + (best.score || 0) + '/' + (best.total || 0);
       $('homeBestBar').style.width = Math.min(100, best.percent || 0) + '%';
       $('homeBestCmd').textContent = best.cmd;
@@ -257,11 +237,10 @@
       });
     });
 
-    items.sort((a, b) => {
-      if (a.cmd === state.strategyCmd) return -1;
-      if (b.cmd === state.strategyCmd) return 1;
-      return (b.percent || 0) - (a.percent || 0) || (b.score || 0) - (a.score || 0);
-    });
+    const currentCommand = normCmd(state.strategyCmd);
+    const isCurrent = command => normCmd(command) === currentCommand;
+    items.sort((a, b) => Number(isCurrent(b.cmd)) - Number(isCurrent(a.cmd)) ||
+      (b.percent || 0) - (a.percent || 0) || (b.score || 0) - (a.score || 0));
 
     const best = (state.best && state.best.total > 0) ? state.best : null;
     if (best) {
@@ -272,86 +251,139 @@
       $('bestSub').textContent = 'проверка ещё не запускалась';
     }
 
-    list.innerHTML = items.length ? items.map((s, idx) => {
-      const active = s.cmd === state.strategyCmd;
+    const markup = items.length ? items.map(s => {
+      const active = isCurrent(s.cmd);
       const tested = !!s.tested;
       const done = Number(s.done || 0);
       const denom = done || Number(s.total || 0);
       const pct = denom > 0 ? Math.round(Number(s.score || 0) * 100 / denom) : 0;
       const running = !!s.running && !done;
       const tone = !tested ? 'none' : pct >= 90 ? 'good' : pct >= 50 ? 'mid' : 'bad';
-      const th = state.theme;
-      const verdict = window.Scenes ? Scenes.verdict(th, pct, tested && denom > 0) : '';
-      const vtone = window.Scenes ? Scenes.verdictTone(th, pct) : '';
-      const rank = window.Scenes ? Scenes.rank(th, idx) : '';
       return `
-      <button class="strategy-row ${active ? 'active' : ''} ${s.running ? 'running' : ''}"
-              data-action="apply-row" data-cmd="${esc(s.cmd)}" data-tone="${tone}" style="--p:${tested ? pct : 0}">
-        <span class="rank">${esc(rank)}</span>
-        <span class="strategy-cmd mono">${esc(s.cmd)}</span>
-        <span class="seg"><i></i></span>
-        <span class="strategy-metric">
-          <span class="strategy-frac ${tone}">${tested ? (running ? '0/0' : Number(s.score || 0) + '/' + denom) : '—'}</span>
-          <span class="strategy-score ${tone}">${tested && denom > 0 ? pct + '%' : '—'}</span>
+      <button class="strategy-row ${active ? 'active' : ''}"
+              data-action="apply-row" data-cmd="${esc(s.cmd)}" aria-pressed="${active}">
+        <span class="grow">
+          ${s.name ? `<span class="strategy-name">${esc(s.name)}</span>` : ''}
+          <span class="strategy-cmd mono">${esc(s.cmd)}</span>
         </span>
-        <span class="verdict ${vtone}">${esc(verdict)}</span>
+        <span class="strategy-metric">
+          <span class="strategy-score ${tone}">${tested && denom > 0 ? pct + '%' : (running ? 'Проверяется' : '—')}</span>
+          <span>${active ? 'Активна' : tested && denom > 0 ? Number(s.score || 0) + '/' + denom : 'Нет результата'}</span>
+        </span>
+        <span class="seg" aria-hidden="true"><i style="--p:${tested ? pct : 0}"></i></span>
       </button>`;
     }).join('') : `
       <div class="empty">
         <p>Список стратегий пуст.</p>
         <p class="muted">Запустите проверку — найденные стратегии появятся здесь.</p>
       </div>`;
+    if (list.markup !== markup) {
+      list.markup = markup;
+      list.innerHTML = markup;
+    }
   }
 
   function renderApps() {
-    const mode = state.filterMode === 'whitelist' ? 'whitelist'
-      : state.filterMode === 'blacklist' ? 'blacklist' : 'disable';
-    document.querySelectorAll('#appsMode button').forEach(b => {
-      b.classList.toggle('active', b.dataset.mode === mode);
+    const { mode, packages } = appsDraft || {
+      mode: state.filterMode, packages: new Set(state.selectedApps || [])
+    };
+    document.querySelectorAll('#appsMode button').forEach(button => {
+      const active = button.dataset.mode === mode;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
     });
-    $('appsHint').textContent = mode === 'whitelist'
-      ? 'Обрабатываются только выбранные приложения'
-      : mode === 'blacklist'
-        ? 'Выбранные приложения идут напрямую, остальные обрабатываются'
-        : 'Обрабатываются все приложения';
-    const list = $('appsList');
-    const scroll = list.scrollTop;
-    const q = appsQuery.trim().toLowerCase();
-    const apps = (state.apps || []).filter(a =>
-      !q || (a.label || '').toLowerCase().includes(q) || (a.pkg || '').toLowerCase().includes(q));
-    list.innerHTML = apps.map((a, idx) => `
-      <button class="row-card app ${selectedApps.has(a.pkg) ? 'selected' : ''}"
-              data-action="app" data-pkg="${esc(a.pkg)}" style="--i:${idx};--c:${hashColor(a.pkg)}">
-        <img class="app-icon" alt="" src="${a.icon || PIXEL}" ${a.icon ? '' : `data-icon="${esc(a.pkg)}"`}>
-        <span class="grow">
-          <span class="title">${esc(a.label)}</span>
-          <span class="sub mono">${esc(a.pkg)}</span>
-          <span class="tag">${window.Scenes ? Scenes.appTag(state.theme, selectedApps.has(a.pkg)) : ''}</span>
-        </span>
-        <span class="check">${selectedApps.has(a.pkg) ? '✓' : ''}</span>
-      </button>`).join('') || '<div class="empty"><p>Ничего не найдено</p></div>';
-    list.scrollTop = scroll;
-    fillIcons();
+    const needsApps = mode === 'whitelist' && packages.size === 0;
+    const changePending = !!appsDraft && !sameAppFilter(appsDraft);
+    $('appsApply').disabled = !changePending || needsApps;
+    const hint = needsApps ? 'Выберите хотя бы одно приложение'
+      : mode === 'whitelist' ? 'Через VPN: ' + packages.size
+      : mode === 'blacklist' ? 'Напрямую: ' + packages.size
+      : 'Обрабатываются все приложения';
+    $('appsHint').textContent = hint + (changePending && !needsApps ? ' · есть изменения' : '');
+
+    const installed = loadApps();
+    const query = appsQuery.trim().toLowerCase();
+    if (renderedQuery !== query) {
+      renderedQuery = query;
+      renderAppRows(installed, query);
+    }
+    appRows.forEach((row, pkg) => {
+      const selected = packages.has(pkg);
+      if (row.getAttribute('aria-pressed') === String(selected)) return;
+      row.classList.toggle('selected', selected);
+      row.setAttribute('aria-pressed', String(selected));
+      row.querySelector('.check').textContent = selected ? '✓' : '';
+    });
+
+    const known = new Set(installed.map(app => app.pkg));
     document.querySelectorAll('[data-quick]').forEach(chip => {
-      const pkgs = QUICK_APPS[chip.dataset.quick] || [];
-      chip.classList.toggle('selected', pkgs.some(p => selectedApps.has(p)));
+      const matching = (QUICK_APPS[chip.dataset.quick] || []).filter(pkg => known.has(pkg));
+      const active = mode !== 'disable' && matching.length > 0 && matching.every(pkg => packages.has(pkg));
+      chip.disabled = matching.length === 0;
+      chip.classList.toggle('selected', active);
+      chip.setAttribute('aria-pressed', String(active));
     });
   }
 
-  // Icons arrive on demand from the Android side. Asking for only the rows that
-  // are actually visible keeps the first paint and scrolling smooth.
-  const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
-  let iconBudget = 0;
-  function fillIcons() {
-    const pending = document.querySelectorAll('#appsList img[data-icon]');
-    const slice = Array.prototype.slice.call(pending, 0, 48);
-    slice.forEach(img => {
-      const pkg = img.getAttribute('data-icon');
-      img.removeAttribute('data-icon');
-      const src = call('icon', pkg);
-      if (src) img.src = src;
+  function renderAppRows(installed, query) {
+    const list = $('appsList');
+    const apps = installed.filter(app =>
+      !query || app.label.toLowerCase().includes(query) || app.pkg.toLowerCase().includes(query));
+    if (appObserver) appObserver.disconnect();
+    visibleIcons.clear();
+    list.innerHTML = apps.map(app => `
+      <button class="row-card app" data-action="app" data-pkg="${esc(app.pkg)}" aria-pressed="false">
+        <img class="app-icon" alt="" src="${icons.get(app.pkg) || PIXEL}">
+        <span class="grow">
+          <span class="title">${esc(app.label)}</span>
+          <span class="sub mono">${esc(app.pkg)}</span>
+        </span>
+        <span class="check" aria-hidden="true"></span>
+      </button>`).join('') || `<p class="empty">${appsLoading ? 'Загружаем приложения…'
+        : query ? 'Приложения не найдены' : 'Список приложений пуст'}</p>`;
+    appRows = new Map(Array.from(list.querySelectorAll('[data-pkg]'), row => [row.dataset.pkg, row]));
+    appRows.forEach((row, pkg) => {
+      if (appObserver && !icons.has(pkg)) appObserver.observe(row);
     });
-    iconBudget = pending.length - slice.length;
+    if (!appObserver) scheduleIcons();
+  }
+
+  const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  const icons = new Map();
+  const visibleIcons = new Set();
+  let appsLoading = true;
+  let iconsPending = false;
+  let iconFrame = false;
+  const appObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      const pkg = entry.target.dataset.pkg;
+      if (entry.isIntersecting && !icons.has(pkg)) visibleIcons.add(pkg);
+      else visibleIcons.delete(pkg);
+    });
+    scheduleIcons();
+  }, { root: $('main'), rootMargin: '56px 0px' }) : null;
+
+  function scheduleIcons() {
+    if (iconsPending || iconFrame || tab !== 'apps' || !bridge()) return;
+    iconFrame = true;
+    requestAnimationFrame(() => {
+      iconFrame = false;
+      if (tab !== 'apps' || iconsPending) return;
+      const packages = [];
+      if (appObserver) {
+        visibleIcons.forEach(pkg => { if (packages.length < 8) packages.push(pkg); });
+      } else {
+        const viewport = $('main').getBoundingClientRect();
+        for (const [pkg, row] of appRows) {
+          const bounds = row.getBoundingClientRect();
+          if (!icons.has(pkg) && bounds.bottom >= viewport.top && bounds.top <= viewport.bottom) packages.push(pkg);
+          if (packages.length === 8) break;
+        }
+      }
+      if (packages.length === 0) return;
+      iconsPending = true;
+      call('requestIcons', JSON.stringify(packages));
+    });
   }
 
   function renderTune() {
@@ -361,7 +393,7 @@
     const best = t && t.bestTotal ? t.bestScore : null;
 
     $('tuneBest').textContent = best == null ? '—' : best;
-    $('tuneTotal').textContent = t && t.bestTotal ? '/' + t.bestTotal : '/32';
+    $('tuneTotal').textContent = t && t.bestTotal ? '/' + t.bestTotal : '';
     const pct = t && t.bestTotal ? Math.round(t.bestScore * 100 / t.bestTotal) : 0;
     $('tuneBar').style.width = pct + '%';
     $('tuneBestCmd').textContent = t && t.bestCommand ? t.bestCommand : 'Проверка ещё не запускалась';
@@ -426,8 +458,8 @@
   }
 
   function renderEditor() {
-    if (!$('cmdInput')) return;
-    if (document.activeElement !== $('cmdInput')) $('cmdInput').value = state.command || '';
+    const command = editorDraft === null ? state.command || '' : editorDraft;
+    if ($('cmdInput').value !== command) $('cmdInput').value = command;
     $('cmdPresets').innerHTML = (state.strategies || []).map(s => `
       <button class="chip" data-action="preset" data-cmd="${esc(s.cmd)}">${esc(s.name || s.cmd)}</button>`).join('');
   }
@@ -448,7 +480,7 @@
 
     const list = $('settingsList');
     const scroll = $('main').scrollTop;
-    list.innerHTML = `
+    const markup = `
       <div class="cat">ПОДКЛЮЧЕНИЕ</div>
       <div class="set-block">
         <div class="set-label">Режим</div>
@@ -467,26 +499,30 @@
       ${rowSwitch('auto_connect', 'Автоподключение', 'При открытии приложения', bool(state.autoConnect))}
       ${rowSwitch('autostart', 'Автозапуск', 'При включении устройства', bool(state.autoStart))}
       <div class="cat">BYEDPI</div>
-      ${rowLink('appearance', 'Внешний вид', 'Тема · ' + ((THEMES.find(t => t.id === state.theme) || THEMES[0]).name))}
       ${rowLink('editor', 'Редактор', state.cmdEnabled ? 'Своя команда ByeDPI' : 'Командная строка выключена')}
       ${rowLink('test', 'Подбор стратегий', 'Проверка доменов и стратегий')}
       ${rowLink('domains', 'Списки доменов', 'Пользовательские списки')}
-      <div class="cat">ОФОРМЛЕНИЕ</div>
-      ${rowSwitch('theme_animations', 'Анимации темы', 'Появление, нажатия, кнопка питания', anims)}
+      <div class="cat">ИНТЕРФЕЙС</div>
+      ${rowLink('native', 'Перейти в нативный интерфейс', 'Открывать приложение без WebView')}
+      ${rowSwitch('theme_animations', 'Анимации темы', 'Короткие переходы между меню', anims)}
       <div class="cat">О ПРИЛОЖЕНИИ</div>
       ${rowLink('license', 'Лицензия', 'GNU General Public License v3.0')}
       <div class="set-row static">
         <span class="grow"><span class="title">Версия</span>
         <span class="sub">ByeDPI Android ${esc(state.version || '')}</span></span>
       </div>`;
-    window.requestAnimationFrame(() => { $('main').scrollTop = scroll; });
-    applySettingsSearch();
+    if (list.markup !== markup) {
+      list.markup = markup;
+      list.innerHTML = markup;
+      $('main').scrollTop = scroll;
+      applySettingsSearch();
+    }
   }
 
   function rowSwitch(key, title, sub, checked) {
     return `<div class="set-row">
       <span class="grow"><span class="title">${esc(title)}</span><span class="sub">${esc(sub)}</span></span>
-      <button class="switch ${checked ? 'on' : ''}" role="switch" aria-checked="${checked}"
+      <button class="switch ${checked ? 'on' : ''}" role="switch" aria-label="${esc(title)}" aria-checked="${checked}"
               data-action="switch" data-key="${esc(key)}" data-value="${checked}"></button>
     </div>`;
   }
@@ -538,23 +574,13 @@
     }
   }
 
-  function hashColor(seed) {
-    let h = 0;
-    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 360;
-    return `hsl(${h}, 62%, 58%)`;
-  }
-
   function switchTab(next) {
-    if (!next) return;
+    if (!next || tab === next) return;
     tab = next;
-    if (state) state.tab = next;
     if (next !== 'tune') call('setTab', next);
-    // Pull a fresh snapshot when opening data-heavy screens: test results are
-    // produced by a service and the page has no other way to notice changes.
-    if (next === 'strategies' || next === 'tune' || next === 'home') refresh();
-    else render();
-    if (next === 'tune') renderTune();
+    render();
     $('main').scrollTop = 0;
+    if (next === 'apps') scheduleIcons();
   }
 
   function refresh() {
@@ -564,19 +590,27 @@
 
   /* ---------- sheets ---------- */
 
-  function openSheet(html, cls) {
+  function openSheet(html) {
     const sheet = $('sheet');
+    if (!sheet.classList.contains('open')) sheetTrigger = document.activeElement;
     sheet.hidden = false;
-    sheet.className = 'sheet open ' + (cls || '');
+    sheet.classList.add('open');
     sheet.innerHTML = html;
     $('overlay').hidden = false;
-    requestAnimationFrame(() => $('overlay').classList.add('show'));
+    $('app').inert = true;
+    const close = sheet.querySelector('[data-action="close-sheet"]');
+    if (close) close.focus();
   }
 
   function closeSheet() {
-    $('sheet').classList.remove('open');
-    $('overlay').classList.remove('show');
-    setTimeout(() => { $('overlay').hidden = true; $('sheet').hidden = true; }, 180);
+    const sheet = $('sheet');
+    if (!sheet.classList.contains('open')) return;
+    sheet.classList.remove('open');
+    $('overlay').hidden = true;
+    sheet.hidden = true;
+    $('app').inert = false;
+    if (sheetTrigger && sheetTrigger.isConnected) sheetTrigger.focus();
+    sheetTrigger = null;
   }
 
   function openThemeSheet() {
@@ -590,8 +624,8 @@
     const visible = THEMES.filter(t => t.group === themeGroup);
     openSheet(`
       <div class="sheet-head">
-        <h3>Внешний вид</h3>
-        <button class="icon-btn" data-action="close-sheet">✕</button>
+        <h3 id="sheetTitle">Внешний вид</h3>
+        <button class="icon-btn" data-action="close-sheet" aria-label="Закрыть">✕</button>
       </div>
       <div class="segmented small" id="themeTabs">
         ${groups.map(([g, label]) => `<button data-group="${g}" class="${g === themeGroup ? 'active' : ''}">${label}</button>`).join('')}
@@ -619,8 +653,8 @@
     const items = state.strategies || [];
     openSheet(`
       <div class="sheet-head">
-        <h3>Стратегия</h3>
-        <button class="icon-btn" data-action="close-sheet">✕</button>
+        <h3 id="sheetTitle">Стратегия</h3>
+        <button class="icon-btn" data-action="close-sheet" aria-label="Закрыть">✕</button>
       </div>
       <div class="list sheet-list">
         ${items.length ? items.map(s => `
@@ -638,8 +672,8 @@
   function openLicense() {
     openSheet(`
       <div class="sheet-head">
-        <h3>Лицензия</h3>
-        <button class="icon-btn" data-action="close-sheet">✕</button>
+        <h3 id="sheetTitle">Лицензия</h3>
+        <button class="icon-btn" data-action="close-sheet" aria-label="Закрыть">✕</button>
       </div>
       <div class="license">
         <p><b>ByeDPI Android</b> распространяется по лицензии
@@ -660,9 +694,16 @@
 
     if (e.target.closest('#btnSettings')) { switchTab('settings'); return; }
     if (e.target.closest('#powerBtn')) {
-      e.target.closest('#powerBtn').classList.add('busy');
+      const power = $('powerBtn');
+      if (power.disabled) return;
+      power.disabled = true;
+      power.classList.add('busy');
       call('toggle');
-      setTimeout(refresh, 900);
+      setTimeout(() => {
+        power.disabled = false;
+        power.classList.remove('busy');
+        refresh();
+      }, 650);
       return;
     }
     if (e.target.closest('#homeStrategy') || e.target.closest('[data-action="strategy-sheet"]')) {
@@ -679,17 +720,17 @@
 
     if (action === 'close-sheet') { closeSheet(); return; }
     if (action === 'back') {
-      const cur = state && state.tab;
-      switchTab(cur === 'tune' || cur === 'editor' ? 'strategies' : 'home');
+      switchTab(tab === 'tune' || tab === 'editor' ? 'strategies' : 'home');
       return;
     }
-    if (action === 'apply-best') {
+    if (action === 'apply-best' || action === 'apply-row' || action === 'apply-strategy' || action === 'strategy') {
       const cmd = act.dataset.cmd;
       if (!cmd) return;
-      call('applyStrategy', cmd);
-      if (state) state.strategyCmd = cmd;
-      renderStrategies();
-      call('toast', 'Лучшая стратегия применена');
+      if (action === 'strategy') closeSheet();
+      if (normCmd(cmd) !== normCmd(state.strategyCmd)) {
+        call('applyStrategy', cmd);
+        call('toast', 'Стратегия применена');
+      }
       return;
     }
     if (action === 'pick-theme') {
@@ -700,25 +741,6 @@
       call('setPref', 'app_theme', pendingTheme);
       closeSheet(); return;
     }
-    if (action === 'apply-row') {
-      const cmd = act.dataset.cmd;
-      if (!cmd) return;
-      call('applyStrategy', cmd);
-      if (state) state.strategyCmd = cmd;
-      renderStrategies();
-      call('toast', 'Стратегия применена');
-      return;
-    }
-    if (action === 'apply-strategy') {
-      const cmd = act.dataset.cmd;
-      if (!cmd) return;
-      call('applyStrategy', cmd);
-      if (state) state.strategyCmd = cmd;
-      renderStrategies();
-      $('inlineStatus').textContent = 'Стратегия применена';
-      call('toast', 'Стратегия применена');
-      return;
-    }
     if (action === 'start-tune') {
       switchTab('tune');
       call('startTune');
@@ -728,12 +750,17 @@
     if (action === 'open') {
       const screen = act.dataset.screen;
       closeSheet();
+      if (screen === 'apps') { switchTab('apps'); return; }
       if (screen === 'test') { switchTab('tune'); return; }
       if (screen === 'editor') { switchTab('editor'); return; }
       if (screen === 'appearance') { openThemeSheet(); return; }
       call('open', screen); return;
     }
-    if (action === 'preset') { $('cmdInput').value = act.dataset.cmd || ''; return; }
+    if (action === 'preset') {
+      editorDraft = act.dataset.cmd || '';
+      $('cmdInput').value = editorDraft;
+      return;
+    }
     if (action === 'dns-custom') {
       $('dnsCustom').hidden = false;
       $('dnsInput').value = state.dnsIp || '';
@@ -755,6 +782,7 @@
     if (action === 'switch') {
       const next = act.dataset.value !== 'true';
       act.dataset.value = String(next);
+      act.setAttribute('aria-checked', String(next));
       act.classList.toggle('on', next);
       call('setPref', act.dataset.key, String(next));
       if (act.dataset.key === 'theme_animations' && state) {
@@ -763,56 +791,37 @@
       }
       setTimeout(refresh, 200); return;
     }
-    if (action === 'strategy') {
-      call('applyStrategy', act.dataset.cmd);
-      closeSheet();
-      setTimeout(refresh, 250); return;
-    }
     if (action === 'app') {
+      const draft = editAppFilter();
       const pkg = act.dataset.pkg;
-      if (selectedApps.has(pkg)) selectedApps.delete(pkg); else selectedApps.add(pkg);
-      act.classList.toggle('selected', selectedApps.has(pkg));
-      act.querySelector('.check').textContent = selectedApps.has(pkg) ? '✓' : '';
-      // Choosing apps means "process only these" unless the user is on the
-      // blacklist screen, where the selected apps are the ones that bypass.
-      if (state.filterMode !== 'blacklist') {
-        state.filterMode = selectedApps.size > 0 ? 'whitelist' : 'disable';
-      }
-      document.querySelectorAll('#appsMode button').forEach(b => {
-        b.classList.toggle('active', b.dataset.mode === state.filterMode);
-      });
-      $('appsHint').textContent = state.filterMode === 'whitelist'
-        ? 'Выбрано приложений: ' + selectedApps.size + ' · остальные идут напрямую'
-        : state.filterMode === 'blacklist'
-          ? 'Выбрано напрямую: ' + selectedApps.size + ' · остальные обрабатываются'
-          : 'Обрабатываются все приложения';
-      return;
+      if (draft.mode === 'disable') draft.mode = 'whitelist';
+      if (draft.packages.has(pkg)) draft.packages.delete(pkg);
+      else draft.packages.add(pkg);
+      renderApps();
     }
   });
 
   document.addEventListener('click', (e) => {
     if (e.target.id === 'overlay') closeSheet();
   });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('sheet').classList.contains('open')) {
+      event.preventDefault();
+      closeSheet();
+    }
+  });
 
   $('appsApply').addEventListener('click', () => {
-    const mode = state.filterMode === 'whitelist' ? 'whitelist'
-      : state.filterMode === 'blacklist' ? 'blacklist' : 'disable';
-    call('setApps', JSON.stringify(Array.from(selectedApps)), mode);
-    call('toast', 'Приложения сохранены');
-    setTimeout(refresh, 400);
+    if (!appsDraft || $('appsApply').disabled) return;
+    $('appsApply').disabled = true;
+    call('setApps', JSON.stringify(Array.from(appsDraft.packages)), appsDraft.mode);
   });
 
   document.querySelectorAll('#appsMode button').forEach(btn => btn.addEventListener('click', () => {
-    if (btn.dataset.mode === 'whitelist' && selectedApps.size === 0) {
-      call('toast', 'Сначала выберите приложения');
-      return;
-    }
-    call('setPref', 'applist_type', btn.dataset.mode);
-    setTimeout(refresh, 150);
+    editAppFilter().mode = btn.dataset.mode;
+    renderApps();
   }));
 
-  // Quick presets from the "circle of trust" mockups: pick the apps people
-  // actually unblock (TikTok, Telegram…) without scrolling a 400-item list.
   const QUICK_APPS = {
     tiktok: ['com.zhiliaoapp.musically', 'com.zhiliaoapp.musically.go', 'com.ss.android.ugc.trill'],
     telegram: ['org.telegram.messenger', 'org.telegram.messenger.web', 'org.thunderdog.challegram'],
@@ -822,23 +831,19 @@
   };
   document.querySelectorAll('[data-quick]').forEach(chip => chip.addEventListener('click', () => {
     const pkgs = QUICK_APPS[chip.dataset.quick] || [];
-    const installed = pkgs.filter(p => (state.apps || []).some(a => a.pkg === p));
+    const installed = pkgs.filter(pkg => loadApps().some(app => app.pkg === pkg));
     if (!installed.length) {
       call('toast', 'Приложение не установлено');
       return;
     }
-    // A quick preset always means «пустить это приложение через обход». Even if
-    // it was previously in the «Все, кроме» list, switch the mode to «Только
-    // выбранные» — otherwise the app keeps bypassing the proxy and stays
-    // blocked (that is exactly what happened with TikTok).
-    const allSelected = installed.every(p => selectedApps.has(p)) &&
-      state.filterMode === 'whitelist';
-    installed.forEach(p => { if (allSelected) selectedApps.delete(p); else selectedApps.add(p); });
-    state.filterMode = selectedApps.size ? 'whitelist' : 'disable';
+    const draft = editAppFilter();
+    if (draft.mode === 'disable') draft.mode = 'whitelist';
+    const allSelected = installed.every(pkg => draft.packages.has(pkg));
+    installed.forEach(pkg => {
+      if (allSelected) draft.packages.delete(pkg);
+      else draft.packages.add(pkg);
+    });
     renderApps();
-    call('setApps', JSON.stringify(Array.from(selectedApps)), state.filterMode);
-    call('toast', allSelected ? 'Приложение убрано' : 'Добавлено в обход');
-    setTimeout(refresh, 400);
   }));
 
   $('appsSearch').addEventListener('input', (e) => {
@@ -846,9 +851,7 @@
     renderApps();
   });
 
-  $('appsList').addEventListener('scroll', () => {
-    if (iconBudget > 0) fillIcons();
-  }, { passive: true });
+  if (!appObserver) $('main').addEventListener('scroll', scheduleIcons, { passive: true });
 
   $('tuneStart').addEventListener('click', () => call('startTune'));
   $('tuneStop').addEventListener('click', () => call('stopTune'));
@@ -874,15 +877,21 @@
   $('cmdApply').addEventListener('click', () => {
     const cmd = $('cmdInput').value.trim();
     if (!cmd) { call('toast', 'Команда пустая'); return; }
+    editorDraft = null;
     call('setCmd', cmd);
     call('toast', 'Команда применена');
     setTimeout(refresh, 300);
   });
-  $('cmdClear').addEventListener('click', () => { $('cmdInput').value = ''; });
+  $('cmdInput').addEventListener('input', () => { editorDraft = $('cmdInput').value; });
+  $('cmdClear').addEventListener('click', () => {
+    editorDraft = '';
+    $('cmdInput').value = editorDraft;
+  });
   $('cmdPaste').addEventListener('click', () => {
     const text = call('clipboard') || '';
     if (!text) { call('toast', 'Буфер обмена пуст'); return; }
-    $('cmdInput').value = text;
+    editorDraft = text;
+    $('cmdInput').value = editorDraft;
   });
 
   $('settingsSearch').addEventListener('input', applySettingsSearch);
@@ -890,24 +899,15 @@
   /* ---------- boot ---------- */
 
   function boot() {
-    const raw = call('state');
-    if (raw) {
-      applyState(raw);
-      const saved = (state && state.tab) || 'home';
-      // The state we just applied is fresh; avoid a second bridge round-trip
-      // and a second render during startup.
-      tab = (saved === 'tune' || saved === 'editor') ? 'strategies' : saved;
-      if (state) state.tab = tab;
-      call('setTab', tab);
-      render();
-    } else {
-      applyState(demoState());
-      switchTab('home');
-    }
+    const native = bridge();
+    const raw = native ? call('state') : demoState();
+    if (!raw) return;
+    if (!native) appsLoading = false;
+    applyState(raw, true);
+    window.UI.ready = Boolean(state && state.theme);
   }
 
   let tuneQueued = false;
-  let lastTuneRefresh = 0;
   let wasTuning = false;
 
   window.UI = {
@@ -920,23 +920,36 @@
       // final percentages and the winning strategy without a manual refresh.
       if (wasTuning && !runningNow) setTimeout(refresh, 150);
       wasTuning = runningNow;
-      // Keep the persistent state in sync while testing; live per-strategy
-      // counts below come straight from the test push itself.
-      if (runningNow && tab === 'strategies' &&
-          Date.now() - lastTuneRefresh > 2500) {
-        lastTuneRefresh = Date.now();
-        setTimeout(refresh, 60);
-      }
-      if (tuneQueued) return;
+      if (tuneQueued || (tab !== 'strategies' && tab !== 'tune')) return;
       tuneQueued = true;
       setTimeout(() => {
         tuneQueued = false;
         if (tab === 'tune') renderTune();
-        if (tab === 'strategies' || tab === 'tune') {
+        else if (tab === 'strategies') {
           renderStrategies();
           renderInlineTune();
         }
       }, 300);
+    },
+    apps: raw => {
+      appsCache = JSON.parse(raw);
+      appsLoading = false;
+      renderedQuery = null;
+      if (tab === 'apps') renderApps();
+    },
+    icons: raw => {
+      Object.entries(JSON.parse(raw)).forEach(([pkg, src]) => {
+        const icon = src || PIXEL;
+        icons.set(pkg, icon);
+        visibleIcons.delete(pkg);
+        const row = appRows.get(pkg);
+        if (row) {
+          if (appObserver) appObserver.unobserve(row);
+          row.querySelector('img').src = icon;
+        }
+      });
+      iconsPending = false;
+      scheduleIcons();
     },
     back: () => {
       if ($('sheet').classList.contains('open')) { closeSheet(); return true; }

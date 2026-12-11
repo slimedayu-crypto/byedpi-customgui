@@ -11,7 +11,7 @@ import android.os.Process
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import io.github.romanvht.byedpi.R
-import io.github.romanvht.byedpi.activities.MainActivity
+import io.github.romanvht.byedpi.activities.WebUiActivity
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.PAUSE_ACTION
 import io.github.romanvht.byedpi.data.RESUME_ACTION
@@ -71,7 +71,8 @@ fun createConnectionNotification(
             PendingIntent.getActivity(
                 context,
                 0,
-                Intent(context, MainActivity::class.java),
+                Intent(context, WebUiActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
         )
@@ -102,7 +103,8 @@ fun createPauseNotification(
             PendingIntent.getActivity(
                 context,
                 0,
-                Intent(context, MainActivity::class.java),
+                Intent(context, WebUiActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
         )

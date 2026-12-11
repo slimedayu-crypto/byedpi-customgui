@@ -244,6 +244,14 @@ class MainActivity : BaseActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_web_interface -> {
+                getPreferences().edit { putBoolean(WebUiActivity.PREF_NATIVE_INTERFACE, false) }
+                startActivity(Intent(this, WebUiActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                finish()
+                true
+            }
+
             R.id.action_diagnostics -> {
                 showDiagnostics()
                 true
@@ -340,48 +348,22 @@ class MainActivity : BaseActivity() {
 
         Log.i(TAG, "Updating status: $status, $mode")
 
-        val preferences = getPreferences()
-
-        when (status) {
-            AppStatus.Halted -> {
-                val primary = resolveThemeColor(androidx.appcompat.R.attr.colorPrimary)
-                val onPrimary = resolveThemeColor(com.google.android.material.R.attr.colorOnPrimary)
-                binding.statusButtonCard.setCardBackgroundColor(primary)
-                binding.statusButtonCard.strokeColor = primary
-                binding.statusButtonIcon.imageTintList = ColorStateList.valueOf(onPrimary)
-
-                when (preferences.mode()) {
-                    Mode.VPN -> {
-                        binding.statusText.setText(R.string.vpn_disconnected)
-                    }
-
-                    Mode.Proxy -> {
-                        binding.statusText.setText(R.string.proxy_down)
-                    }
-                }
-            }
-
-            AppStatus.Running -> {
-                val green = resolveThemeColor(R.attr.appActiveColor)
-                binding.statusButtonCard.setCardBackgroundColor(green)
-                binding.statusButtonCard.strokeColor = green
-                binding.statusButtonIcon.imageTintList = ColorStateList.valueOf(
-                    resolveThemeColor(R.attr.appOnActiveColor)
-                )
-
-                when (mode) {
-                    Mode.VPN -> {
-                        binding.statusText.setText(R.string.vpn_connected)
-                    }
-
-                    Mode.Proxy -> {
-                        binding.statusText.setText(R.string.proxy_up)
-                    }
-                }
-            }
-        }
-
-        ThemeFx.status(binding.statusButtonCard, binding.statusButtonIcon, status == AppStatus.Running)
+        val running = status == AppStatus.Running
+        val currentMode = if (running) mode else getPreferences().mode()
+        val background = resolveThemeColor(
+            if (running) R.attr.appActiveColor else androidx.appcompat.R.attr.colorPrimary
+        )
+        val foreground = resolveThemeColor(
+            if (running) R.attr.appOnActiveColor else com.google.android.material.R.attr.colorOnPrimary
+        )
+        binding.connectionMode.text = if (currentMode == Mode.VPN) "VPN" else "Proxy"
+        binding.statusText.setText(if (running) R.string.connection_active else R.string.connection_inactive)
+        binding.statusButtonCard.setCardBackgroundColor(background)
+        binding.statusButtonIcon.imageTintList = ColorStateList.valueOf(foreground)
+        binding.statusButtonLabel.setTextColor(foreground)
+        binding.statusButtonLabel.setText(if (running) R.string.vpn_disconnect else R.string.vpn_connect)
+        binding.statusButtonCard.contentDescription = binding.statusButtonLabel.text
+        ThemeFx.status(binding.statusButtonCard, binding.statusButtonIcon, running)
     }
 
     private fun resolveThemeColor(attr: Int): Int {
@@ -406,8 +388,8 @@ class MainActivity : BaseActivity() {
             binding.strategyButtonText.maxLines = 2
         }
 
-        binding.strategyButtonText.text = currentCmdArgs.ifBlank { getString(R.string.main_strategy_picker) }
-        binding.strategyButton.visibility = View.VISIBLE
+        binding.strategyButtonText.text = currentCmdArgs
+        binding.strategyButtonText.visibility = if (currentCmdArgs.isNotBlank()) View.VISIBLE else View.GONE
     }
 
     private fun showStrategyPicker() {

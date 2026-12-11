@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="connection_active">Đã kết nối</string>
+    <string name="connection_inactive">Đã ngắt kết nối</string>
+    <string name="interface_choice_title">Chọn giao diện</string>
+    <string name="interface_choice_summary">Lựa chọn sẽ được lưu. Bạn có thể thay đổi trong cài đặt giao diện.</string>
+    <string name="interface_web">Web</string>
+    <string name="interface_native">Gốc</string>
+    <string name="open_web_interface">Mở giao diện web</string>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
     <string name="app_name">ByeByeDPI</string>
     <string name="cmd_documentation">Tài liệu</string>
