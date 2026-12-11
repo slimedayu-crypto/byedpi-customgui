@@ -1,4 +1,5 @@
 <resources>
+    <string name="preview_app_name" translatable="false">ByeByeDPI Preview</string>
     <string name="connection_active">Подключено</string>
     <string name="connection_inactive">Отключено</string>
     <string name="interface_choice_title">Выбери интерфейс</string>
