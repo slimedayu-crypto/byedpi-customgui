@@ -17,8 +17,14 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/action_close_app"
+        android:id="@+id/action_web_interface"
         android:orderInCategory="3"
+        android:title="@string/open_web_interface"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_close_app"
+        android:orderInCategory="4"
         android:title="@string/close_app"
         app:showAsAction="never" />
 
