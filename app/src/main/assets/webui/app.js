@@ -42,6 +42,7 @@
   let appsQuery = '';
   let tuneState = null;
   let editorDraft = null;
+  let sheetTrigger = null;
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v)
@@ -589,20 +590,27 @@
 
   /* ---------- sheets ---------- */
 
-  function openSheet(html, cls) {
+  function openSheet(html) {
     const sheet = $('sheet');
+    if (!sheet.classList.contains('open')) sheetTrigger = document.activeElement;
     sheet.hidden = false;
-    sheet.className = 'sheet open ' + (cls || '');
+    sheet.classList.add('open');
     sheet.innerHTML = html;
     $('overlay').hidden = false;
+    $('app').inert = true;
     const close = sheet.querySelector('[data-action="close-sheet"]');
     if (close) close.focus();
   }
 
   function closeSheet() {
-    $('sheet').classList.remove('open');
+    const sheet = $('sheet');
+    if (!sheet.classList.contains('open')) return;
+    sheet.classList.remove('open');
     $('overlay').hidden = true;
-    $('sheet').hidden = true;
+    sheet.hidden = true;
+    $('app').inert = false;
+    if (sheetTrigger && sheetTrigger.isConnected) sheetTrigger.focus();
+    sheetTrigger = null;
   }
 
   function openThemeSheet() {
@@ -795,6 +803,12 @@
 
   document.addEventListener('click', (e) => {
     if (e.target.id === 'overlay') closeSheet();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('sheet').classList.contains('open')) {
+      event.preventDefault();
+      closeSheet();
+    }
   });
 
   $('appsApply').addEventListener('click', () => {

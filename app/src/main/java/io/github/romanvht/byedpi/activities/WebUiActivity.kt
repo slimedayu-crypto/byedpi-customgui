@@ -141,10 +141,8 @@ class WebUiActivity : AppCompatActivity() {
             )
             setBackgroundColor(windowBg)
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            settings.textZoom = 100
             if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
             addJavascriptInterface(Bridge(), "Native")
             webViewClient = object : WebViewClient() {
@@ -639,7 +637,12 @@ class WebUiActivity : AppCompatActivity() {
         @JavascriptInterface
         fun requestApps() {
             lifecycleScope.launch {
-                val json = withContext(Dispatchers.IO) { appsJson() }
+                val json = withContext(Dispatchers.IO) {
+                    runCatching(::appsJson).getOrElse {
+                        Log.w(TAG, "Unable to list installed apps", it)
+                        "[]"
+                    }
+                }
                 webView?.evaluateJavascript("window.UI && UI.apps(${JSONObject.quote(json)})", null)
             }
         }

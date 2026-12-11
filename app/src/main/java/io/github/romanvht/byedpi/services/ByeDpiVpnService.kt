@@ -13,7 +13,7 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
 import io.github.romanvht.byedpi.R
-import io.github.romanvht.byedpi.activities.MainActivity
+import io.github.romanvht.byedpi.activities.WebUiActivity
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.receiver.ServiceActionReceiver
 import io.github.romanvht.byedpi.utility.*
@@ -103,7 +103,8 @@ class ByeDpiVpnService : VpnService() {
             PendingIntent.getActivity(
                 this,
                 0,
-                Intent(this, MainActivity::class.java),
+                Intent(this, WebUiActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
         )

@@ -212,6 +212,7 @@ class BottomNavBar(context: Context) : FrameLayout(context) {
     private fun paint(sel: Int, animate: Boolean) {
         items.forEachIndexed { idx, it ->
             val active = idx == sel
+            it.root.isSelected = active
             val toIcon = if (active) colOnPrimary else colInactive
             val toLabel = if (active) colLabelActive else colInactive
             it.label.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
