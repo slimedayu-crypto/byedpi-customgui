@@ -1,4 +1,5 @@
 <resources>
+    <string name="open_web_interface">Open web interface</string>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
     <string name="app_name">ByeByeDPI</string>
     <string name="cmd_documentation">Documentation</string>
