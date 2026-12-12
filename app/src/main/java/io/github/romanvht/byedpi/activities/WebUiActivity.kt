@@ -391,7 +391,7 @@ class WebUiActivity : AppCompatActivity() {
         val cmdKey = normCmd(cmd)
         val matched = pinned.firstOrNull { normCmd(it.text) == cmdKey }
         val resultByCmd = live.associateBy { normCmd(it.command) }
-        val bestResult = live.filter { it.isCompleted }.maxByOrNull { it.winningScore() }
+        val bestResult = live.filter { it.isCompleted }.maxWithOrNull(StrategyResult.qualityOrder)
         val networkKey = AutoTuneUtils.networkKey(this)
         val networkLabel = when {
             networkKey.startsWith("wifi") -> "Wi-Fi"
@@ -441,6 +441,7 @@ class WebUiActivity : AppCompatActivity() {
                         put("total", total)
                         put("done", done)
                         put("percent", if (done > 0) score * 100 / done else 0)
+                        put("latency", r?.responseLatencyMs)
                         put("tested", r != null)
                         put("completed", r?.isCompleted == true)
                     })
@@ -489,7 +490,7 @@ class WebUiActivity : AppCompatActivity() {
 
     private fun buildTune(state: TestState): JSONObject {
         val completed = state.strategies.filter { it.isCompleted && it.totalRequests > 0 }
-        val best = completed.maxByOrNull { it.winningScore() }
+        val best = completed.maxWithOrNull(StrategyResult.qualityOrder)
         return JSONObject().apply {
             put("loaded", state.isLoaded)
             put("running", state.isRunning)
@@ -515,13 +516,12 @@ class WebUiActivity : AppCompatActivity() {
                         put("percent", if (done > 0) result.successCount * 100 / done else 0)
                         put("completed", result.isCompleted)
                         put("progress", result.currentProgress)
+                        put("latency", result.responseLatencyMs)
                     })
                 }
             })
         }
     }
-
-    private fun StrategyResult.winningScore(): Int = weightedPercentage * 1000 + successCount
 
     /** Command strings come from different sources; compare them whitespace-insensitively. */
     private fun normCmd(cmd: String): String = cmd.trim().replace(COMMAND_WHITESPACE, " ")
@@ -710,7 +710,8 @@ class WebUiActivity : AppCompatActivity() {
                     "settings" -> startActivity(Intent(this@WebUiActivity, SettingsActivity::class.java))
                     "domains" -> startActivity(Intent(this@WebUiActivity, TestSettingsActivity::class.java)
                         .putExtra("open_fragment", "domain_lists"))
-                    "test" -> startActivity(Intent(this@WebUiActivity, TestActivity::class.java))
+                    "test", "test-details" -> startActivity(Intent(this@WebUiActivity, TestActivity::class.java))
+                    "speed" -> startActivity(Intent(this@WebUiActivity, NetworkSpeedActivity::class.java))
                     "appfilter" -> startActivity(Intent(this@WebUiActivity, AppFilterActivity::class.java))
                     "native" -> {
                         getPreferences().edit { putBoolean(PREF_NATIVE_INTERFACE, true) }

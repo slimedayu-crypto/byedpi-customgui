@@ -137,10 +137,10 @@ object HealthMonitor {
             requestsCount = 1,
             requestTimeout = PROBE_TIMEOUT_SEC,
             concurrentRequests = PROBE_SITES,
-            fullLog = false,
+            requireSuccessfulStatus = false,
         )
         if (results.isEmpty()) return null
-        val ok = results.count { it.second > 0 }
+        val ok = results.count { it.successCount > 0 }
         // At least 70% of the sample must work. A dead domain in the sample no longer
         // makes a healthy strategy look broken.
         return ok * 10 >= results.size * 7

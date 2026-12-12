@@ -39,14 +39,14 @@ jobs:
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           "$TOOLS/apksigner" verify --min-sdk-version 33 --max-sdk-version 33 --verbose "$APK"
           "$TOOLS/aapt" dump badging "$APK" > apk-metadata.txt
-          grep -E "^package: name='io.github.romanvht.byedpi.preview'" apk-metadata.txt
+          grep -E "^package: name='io.github.romanvht.byedpi.preview.speed'" apk-metadata.txt
           grep -E "^native-code:.*'arm64-v8a'" apk-metadata.txt
           grep -E "^native-code:.*'armeabi-v7a'" apk-metadata.txt
           grep -E "^sdkVersion:" apk-metadata.txt
-          cp "$APK" ByeByeDPI-Preview-A32.apk
+          cp "$APK" ByeByeDPI-Speed-A32.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ByeByeDPI-Preview-A32
-          path: ByeByeDPI-Preview-A32.apk
+          name: ByeByeDPI-Speed-A32
+          path: ByeByeDPI-Speed-A32.apk
           if-no-files-found: error

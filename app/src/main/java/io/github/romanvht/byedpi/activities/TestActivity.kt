@@ -161,7 +161,7 @@ class TestActivity : BaseActivity() {
 
         val best = state.strategies
             .filter { it.isCompleted && it.totalRequests > 0 }
-            .maxByOrNull { it.weightedPercentage }
+            .maxWithOrNull(StrategyResult.qualityOrder)
         summaryTextView.visibility = if (!state.isRunning && best != null) View.VISIBLE else View.GONE
         if (best != null) {
             summaryTextView.text = getString(
@@ -250,7 +250,9 @@ class TestActivity : BaseActivity() {
             sb.appendLine("${strategy.command}\n")
 
             strategy.siteResults.forEach { site ->
-                sb.appendLine("${site.site} - ${site.successCount}/${site.totalCount}")
+                val status = site.httpStatus?.let { " · HTTP $it" }.orEmpty()
+                val latency = site.responseLatencyMs?.let { " · $it ms" }.orEmpty()
+                sb.appendLine("${site.site} - ${site.successCount}/${site.totalCount}$status$latency")
             }
 
             strategy.appList.forEach { app ->

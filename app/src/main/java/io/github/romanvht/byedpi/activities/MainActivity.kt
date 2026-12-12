@@ -252,6 +252,11 @@ class MainActivity : BaseActivity() {
                 true
             }
 
+            R.id.action_network_speed -> {
+                startActivity(Intent(this, NetworkSpeedActivity::class.java))
+                true
+            }
+
             R.id.action_diagnostics -> {
                 showDiagnostics()
                 true

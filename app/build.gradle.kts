@@ -40,7 +40,7 @@ android {
             isShrinkResources = true
         }
         debug {
-            applicationIdSuffix = ".preview"
+            applicationIdSuffix = ".preview.speed"
             buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}-debug\"")
         }
     }

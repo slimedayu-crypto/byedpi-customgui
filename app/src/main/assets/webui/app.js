@@ -219,6 +219,7 @@
         done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
         tested: done > 0 || !!l.total,
+        latency: l.latency,
         running: !!l.total && !l.completed
       });
     });
@@ -233,14 +234,16 @@
       items.push({
         name: '', cmd: l.cmd, score: l.success || 0, total: l.total, done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
-        tested: true, running: !!l.total && !l.completed
+        tested: true, latency: l.latency, running: !!l.total && !l.completed
       });
     });
 
     const currentCommand = normCmd(state.strategyCmd);
     const isCurrent = command => normCmd(command) === currentCommand;
     items.sort((a, b) => Number(isCurrent(b.cmd)) - Number(isCurrent(a.cmd)) ||
-      (b.percent || 0) - (a.percent || 0) || (b.score || 0) - (a.score || 0));
+      (b.percent || 0) - (a.percent || 0) ||
+      (a.latency == null ? Infinity : a.latency) - (b.latency == null ? Infinity : b.latency) ||
+      (b.score || 0) - (a.score || 0));
 
     const best = (state.best && state.best.total > 0) ? state.best : null;
     if (best) {
@@ -269,6 +272,7 @@
         <span class="strategy-metric">
           <span class="strategy-score ${tone}">${tested && denom > 0 ? pct + '%' : (running ? 'Проверяется' : '—')}</span>
           <span>${active ? 'Активна' : tested && denom > 0 ? Number(s.score || 0) + '/' + denom : 'Нет результата'}</span>
+          ${typeof s.latency === 'number' ? `<span>${s.latency} мс</span>` : ''}
         </span>
         <span class="seg" aria-hidden="true"><i style="--p:${tested ? pct : 0}"></i></span>
       </button>`;
@@ -493,6 +497,7 @@
         <div class="set-label">DNS</div>
         <div class="chips">${dnsChips}</div>
       </div>
+      ${rowLink('speed', 'Сравнить скорость', 'Напрямую и через ByeByeDPI')}
       ${rowSwitch('ipv6', 'IPv6', 'Использовать IPv6-адреса', bool(state.ipv6))}
       <div class="cat">АВТОМАТИЗАЦИЯ</div>
       ${rowSwitch('auto_strategy_enable', 'Автоподбор стратегии', 'Проверять стратегии автоматически', bool(state.autoStrategy))}

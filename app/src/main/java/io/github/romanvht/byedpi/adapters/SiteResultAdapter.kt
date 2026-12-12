@@ -43,7 +43,14 @@ class SiteResultAdapter : RecyclerView.Adapter<SiteResultAdapter.SiteViewHolder>
         rows.clear()
         // Apps first: they matter more than sites when picking a strategy.
         appRows.forEach { rows.add(Row(it.first, it.second)) }
-        newSites.forEach { rows.add(Row(it.site, "${it.successCount}/${it.totalCount}")) }
+        newSites.forEach { site ->
+            val value = listOfNotNull(
+                "${site.successCount}/${site.totalCount}",
+                site.httpStatus?.let { "HTTP $it" },
+                site.responseLatencyMs?.let { "$it ms" },
+            )
+            rows.add(Row(site.site, value.joinToString(" · ")))
+        }
         notifyDataSetChanged()
     }
 }

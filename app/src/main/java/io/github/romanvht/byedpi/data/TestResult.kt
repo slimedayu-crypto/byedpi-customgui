@@ -47,6 +47,10 @@ data class StrategyResult(
             successPercentage
         }
 
+    val responseLatencyMs: Long?
+        get() = siteResults.mapNotNull { it.responseLatencyMs }.sorted()
+            .let { it.getOrNull(it.size / 2) }
+
     val appList: List<AppCheckResult>
         get() = appResults ?: emptyList()
 
@@ -61,6 +65,11 @@ data class StrategyResult(
     }
 
     companion object {
+        val qualityOrder: Comparator<StrategyResult> = compareBy<StrategyResult> { it.weightedPercentage }
+            .thenBy { it.appSuccessPercentage }
+            .thenBy { it.successPercentage }
+            .thenByDescending { it.responseLatencyMs ?: Long.MAX_VALUE }
+
         const val SITE_WEIGHT = 2
         const val APP_WEIGHT = 3
     }
@@ -69,5 +78,7 @@ data class StrategyResult(
 data class SiteResult(
     val site: String,
     val successCount: Int,
-    val totalCount: Int
+    val totalCount: Int,
+    val httpStatus: Int? = null,
+    val responseLatencyMs: Long? = null,
 )

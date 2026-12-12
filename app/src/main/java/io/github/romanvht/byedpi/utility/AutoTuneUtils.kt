@@ -162,7 +162,7 @@ object AutoTuneUtils {
     /**
      * Best completed strategy. Sites and whitelisted apps are combined with apps weighted
      * higher, so a strategy that actually works in the apps the user selected wins.
-     * Earlier candidate wins ties.
+     * Faster HTTP responses break ties between equally reliable candidates.
      */
     fun pickBest(results: List<StrategyResult>): StrategyResult? {
         val completed = results.filter { it.isCompleted && it.totalRequests > 0 }
@@ -172,15 +172,7 @@ object AutoTuneUtils {
         val checked = completed.filter { it.appMaxPoints > 0 }
         val pool = if (checked.isNotEmpty()) checked else completed
 
-        return pool.withIndex()
-            .maxWithOrNull(
-                compareBy(
-                    { it.value.weightedPercentage },
-                    { it.value.appSuccessPercentage },
-                    { -it.index }
-                )
-            )
-            ?.value
+        return pool.maxWithOrNull(StrategyResult.qualityOrder)
             ?.takeIf {
                 it.weightedPercentage >= MIN_APPLY_PERCENT &&
                     (it.appMaxPoints == 0 || it.appSuccessPercentage >= MIN_APP_PERCENT)

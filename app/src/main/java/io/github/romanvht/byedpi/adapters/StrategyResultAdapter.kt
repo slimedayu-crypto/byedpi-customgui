@@ -205,9 +205,7 @@ class StrategyResultAdapter(
         strategies.clear()
 
         val sorted = newStrategies.sortedWith(compareByDescending<StrategyResult> { it.isCompleted }
-            .thenByDescending { it.weightedPercentage }
-            .thenByDescending { it.successPercentage }
-            .thenByDescending { it.successCount })
+            .then(StrategyResult.qualityOrder.reversed()))
 
         strategies.addAll(sorted)
         notifyDataSetChanged()

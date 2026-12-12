@@ -67,6 +67,10 @@
             android:exported="true"/>
 
         <activity
+            android:name=".activities.NetworkSpeedActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".activities.FileActivity"
             android:exported="false" />
 

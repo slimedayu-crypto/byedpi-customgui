@@ -1,5 +1,17 @@
 <resources>
-    <string name="preview_app_name" translatable="false">ByeByeDPI Preview</string>
+    <string name="speed_title">Сравнить скорость</string>
+    <string name="speed_explanation">Четыре скачивания с Cloudflare по 5 МБ. Сравниваем результат напрямую и через локальный SOCKS-прокси ByeByeDPI. Подключись к ByeByeDPI перед замером.</string>
+    <string name="speed_direct">Напрямую</string>
+    <string name="speed_proxy">Через ByeByeDPI</string>
+    <string name="speed_start">Начать замер</string>
+    <string name="speed_need_connection">Подключи ByeByeDPI и заверши проверку стратегий перед замером.</string>
+    <string name="speed_changed">Сеть или подключение изменились. Запусти замер снова.</string>
+    <string name="speed_progress">Скачивание %1$d из %2$d</string>
+    <string name="speed_result">%1$.1f Мбит/с · до ответа %2$d мс · %3$d из 2 попыток</string>
+    <string name="speed_complete">Замер завершён. Скорость указана для этого сервера и текущей сети.</string>
+    <string name="speed_incomplete">Часть скачиваний не завершилась. Повтори замер для сравнения.</string>
+    <string name="speed_no_sample">Скачивание не завершилось</string>
+    <string name="preview_app_name" translatable="false">ByeByeDPI Speed Preview</string>
     <string name="connection_active">Подключено</string>
     <string name="connection_inactive">Отключено</string>
     <string name="interface_choice_title">Выбери интерфейс</string>

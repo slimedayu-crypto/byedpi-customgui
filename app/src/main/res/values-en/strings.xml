@@ -1,4 +1,16 @@
 <resources>
+    <string name="speed_title">Compare speed</string>
+    <string name="speed_explanation">Four 5 MB downloads from Cloudflare compare a direct connection with the local ByeByeDPI SOCKS proxy. Connect ByeByeDPI before the test.</string>
+    <string name="speed_direct">Direct</string>
+    <string name="speed_proxy">Via ByeByeDPI</string>
+    <string name="speed_start">Start test</string>
+    <string name="speed_need_connection">Connect ByeByeDPI and finish any strategy test first.</string>
+    <string name="speed_changed">The network or connection changed. Run the test again.</string>
+    <string name="speed_progress">Download %1$d of %2$d</string>
+    <string name="speed_result">%1$.1f Mbps · %2$d ms to response · %3$d of 2 attempts</string>
+    <string name="speed_complete">Test complete. Speeds apply to this server on the current network.</string>
+    <string name="speed_incomplete">Some downloads did not finish. Repeat the test to compare the routes.</string>
+    <string name="speed_no_sample">Download did not complete</string>
     <string name="connection_active">Connected</string>
     <string name="connection_inactive">Disconnected</string>
     <string name="interface_choice_title">Choose your interface</string>

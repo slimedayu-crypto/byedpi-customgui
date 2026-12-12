@@ -314,14 +314,14 @@ class TestService : Service() {
                         requestsCount = settings.requestsCount,
                         requestTimeout = settings.requestTimeout,
                         concurrentRequests = settings.requestLimit,
-                        fullLog = true,
-                        onSiteChecked = { site, successCount, countRequests ->
+                        requireSuccessfulStatus = true,
+                        onSiteChecked = { result ->
                             withContext(Dispatchers.Main.immediate) {
                                 // One point per reachable site keeps the score comparable
                                 // (e.g. "30/32") no matter how many attempts were made.
                                 strategy.currentProgress += 1
-                                if (successCount > 0) strategy.successCount += 1
-                                strategy.siteResults.add(SiteResult(site, successCount, countRequests))
+                                if (result.successCount > 0) strategy.successCount += 1
+                                strategy.siteResults.add(result)
                                 publish(strategies)
                             }
                         }

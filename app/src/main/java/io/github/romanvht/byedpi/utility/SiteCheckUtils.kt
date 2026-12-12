@@ -1,6 +1,8 @@
 package io.github.romanvht.byedpi.utility
 
+import android.os.SystemClock
 import android.util.Log
+import io.github.romanvht.byedpi.data.SiteResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -10,7 +12,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -27,20 +28,18 @@ class SiteCheckUtils(
         requestsCount: Int,
         requestTimeout: Long,
         concurrentRequests: Int = 20,
-        fullLog: Boolean,
-        onSiteChecked: (suspend (String, Int, Int) -> Unit)? = null
-    ): List<Pair<String, Int>> {
+        requireSuccessfulStatus: Boolean,
+        onSiteChecked: (suspend (SiteResult) -> Unit)? = null
+    ): List<SiteResult> {
         val semaphore = Semaphore(concurrentRequests)
         return withContext(Dispatchers.IO) {
             sites.map { site ->
                 async {
                     semaphore.withPermit {
-                        val successCount = checkSiteAccess(site, requestsCount, requestTimeout)
+                        val result = checkSiteAccess(site, requestsCount, requestTimeout, requireSuccessfulStatus)
                         coroutineContext.ensureActive()
-                        if (fullLog) {
-                            onSiteChecked?.invoke(site, successCount, requestsCount)
-                        }
-                        site to successCount
+                        onSiteChecked?.invoke(result)
+                        result
                     }
                 }
             }.awaitAll()
@@ -50,10 +49,9 @@ class SiteCheckUtils(
     private suspend fun checkSiteAccess(
         site: String,
         requestsCount: Int,
-        timeout: Long
-    ): Int = withContext(Dispatchers.IO) {
-        var responseCount = 0
-
+        timeout: Long,
+        requireSuccessfulStatus: Boolean,
+    ): SiteResult {
         val formattedUrl = if (site.startsWith("http://") || site.startsWith("https://")) site
         else "https://$site"
 
@@ -61,86 +59,67 @@ class SiteCheckUtils(
             URL(formattedUrl)
         } catch (_: Exception) {
             Log.e("SiteChecker", "Invalid URL: $formattedUrl")
-            return@withContext 0
+            return SiteResult(site, 0, requestsCount)
         }
 
         val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(proxyIp, proxyPort))
-
-        // Single-shot tests get one extra chance on failure. Transient timeouts are the main
-        // source of unstable scores, while successful sites stay as fast as before.
-        val maxAttempts = if (requestsCount <= 1) 2 else requestsCount
-
-        repeat(maxAttempts) { attempt ->
+        val attempts = maxOf(requestsCount, 2)
+        val latencies = mutableListOf<Long>()
+        var lastStatus: Int? = null
+        for (attempt in 0 until attempts) {
             coroutineContext.ensureActive()
-            if (responseCount >= requestsCount) return@repeat
+            if (latencies.size >= requestsCount) break
             if (attempt > 0) delay(150)
-            Log.i("SiteChecker", "Attempt ${attempt + 1}/$maxAttempts for $site")
 
             var connection: HttpURLConnection? = null
             try {
                 connection = url.openConnection(proxy) as HttpURLConnection
-                connection.connectTimeout = (timeout * 1000).toInt()
-                connection.readTimeout = (timeout * 1000).toInt()
-                connection.instanceFollowRedirects = true
+                val timeoutMs = timeout.coerceIn(1L, 60L).toInt() * 1000
+                connection.connectTimeout = timeoutMs
+                connection.readTimeout = timeoutMs
                 connection.setRequestProperty("Connection", "close")
                 connection.setRequestProperty("Accept-Encoding", "identity")
-                connection.setRequestProperty(
-                    "User-Agent",
-                    "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
-                        "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
-                )
+                connection.setRequestProperty("User-Agent", USER_AGENT)
 
-                val responseCode = connection.responseCode
-                val declaredLength = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                    connection.contentLengthLong
-                } else {
-                    connection.contentLength.toLong()
-                }
+                val start = SystemClock.elapsedRealtime()
+                val status = connection.responseCode
+                val headersMs = SystemClock.elapsedRealtime() - start
+                lastStatus = status.takeIf { it >= 100 } ?: lastStatus
+                if (requireSuccessfulStatus && status !in 200..299) continue
 
-                var actualLength = 0L
-                try {
-                    val inputStream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
-                    if (inputStream != null) {
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-
-                        val limit = if (declaredLength > 0) declaredLength else 1024L * 1024
-
-                        while (actualLength < limit) {
-                            coroutineContext.ensureActive()
-                            val remaining = limit - actualLength
-                            val toRead = if (remaining > buffer.size) buffer.size else remaining.toInt()
-                            bytesRead = inputStream.read(buffer, 0, toRead)
-                            if (bytesRead == -1) break
-                            actualLength += bytesRead
-                        }
+                val declared = connection.contentLength.toLong()
+                val wanted = if (declared >= 0) minOf(declared, BODY_SAMPLE_BYTES) else BODY_SAMPLE_BYTES
+                val input = if (status in 200..299) connection.inputStream else connection.errorStream
+                val read = input?.use { stream ->
+                    val buffer = ByteArray(8192)
+                    var count = 0L
+                    while (count < wanted) {
+                        coroutineContext.ensureActive()
+                        val n = stream.read(buffer, 0, minOf(wanted - count, buffer.size.toLong()).toInt())
+                        if (n == -1) break
+                        count += n
                     }
-                } catch (_: IOException) {
-                    // Stream reading failed
-                }
+                    count
+                } ?: 0L
 
-                // A site counts as reachable when the server answered and the response body
-                // was not cut off. Empty bodies (chunked/204/redirect) are accepted, otherwise
-                // a broken tunnel could be mistaken for a successful request.
-                val bodyComplete = declaredLength <= 0L || actualLength >= declaredLength
-                val bodyPresent = actualLength > 0L || responseCode == 204 || responseCode in 300..399
-
-                if (bodyComplete && bodyPresent) {
-                    Log.i("SiteChecker", "Response for $site: $responseCode, Declared: $declaredLength, Actual: $actualLength")
-                    responseCount++
-                } else {
-                    Log.w("SiteChecker", "Block detected for $site, code: $responseCode, Declared: $declaredLength, Actual: $actualLength")
-                }
-
+                val bodyPresent = read > 0 || status == 204 || status == 205 ||
+                    (!requireSuccessfulStatus && status in 300..399)
+                if (bodyPresent && (declared < 0 || read >= wanted)) latencies.add(headersMs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("SiteChecker", "Error accessing $site: ${e.message}")
+                Log.d("SiteChecker", "Could not read $site", e)
             } finally {
                 connection?.disconnect()
             }
         }
+        return SiteResult(site, latencies.size, requestsCount, lastStatus, latencies.sorted()
+            .getOrNull(latencies.size / 2))
+    }
 
-        responseCount
+    private companion object {
+        const val BODY_SAMPLE_BYTES = 128L * 1024
+        const val USER_AGENT = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     }
 }
