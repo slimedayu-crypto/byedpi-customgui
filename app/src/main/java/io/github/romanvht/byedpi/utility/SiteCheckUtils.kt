@@ -28,7 +28,6 @@ class SiteCheckUtils(
         requestsCount: Int,
         requestTimeout: Long,
         concurrentRequests: Int = 20,
-        requireSuccessfulStatus: Boolean,
         onSiteChecked: (suspend (SiteResult) -> Unit)? = null
     ): List<SiteResult> {
         val semaphore = Semaphore(concurrentRequests)
@@ -36,7 +35,7 @@ class SiteCheckUtils(
             sites.map { site ->
                 async {
                     semaphore.withPermit {
-                        val result = checkSiteAccess(site, requestsCount, requestTimeout, requireSuccessfulStatus)
+                        val result = checkSiteAccess(site, requestsCount, requestTimeout)
                         coroutineContext.ensureActive()
                         onSiteChecked?.invoke(result)
                         result
@@ -50,7 +49,6 @@ class SiteCheckUtils(
         site: String,
         requestsCount: Int,
         timeout: Long,
-        requireSuccessfulStatus: Boolean,
     ): SiteResult {
         val formattedUrl = if (site.startsWith("http://") || site.startsWith("https://")) site
         else "https://$site"
@@ -66,9 +64,10 @@ class SiteCheckUtils(
         val attempts = maxOf(requestsCount, 2)
         val latencies = mutableListOf<Long>()
         var lastStatus: Int? = null
+        var successfulResponses = 0
         for (attempt in 0 until attempts) {
             coroutineContext.ensureActive()
-            if (latencies.size >= requestsCount) break
+            if (successfulResponses >= requestsCount) break
             if (attempt > 0) delay(150)
 
             var connection: HttpURLConnection? = null
@@ -85,7 +84,7 @@ class SiteCheckUtils(
                 val status = connection.responseCode
                 val headersMs = SystemClock.elapsedRealtime() - start
                 lastStatus = status.takeIf { it >= 100 } ?: lastStatus
-                if (requireSuccessfulStatus && status !in 200..299) continue
+                if (status !in 200..499 || status == 407) continue
 
                 val declared = connection.contentLength.toLong()
                 val wanted = if (declared >= 0) minOf(declared, BODY_SAMPLE_BYTES) else BODY_SAMPLE_BYTES
@@ -102,9 +101,12 @@ class SiteCheckUtils(
                     count
                 } ?: 0L
 
-                val bodyPresent = read > 0 || status == 204 || status == 205 ||
-                    (!requireSuccessfulStatus && status in 300..399)
-                if (bodyPresent && (declared < 0 || read >= wanted)) latencies.add(headersMs)
+                if (declared >= 0 && read < wanted) continue
+                if (status in 200..299) {
+                    if (read == 0L && declared != 0L && status != 204 && status != 205) continue
+                    successfulResponses++
+                }
+                latencies.add(headersMs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -113,8 +115,10 @@ class SiteCheckUtils(
                 connection?.disconnect()
             }
         }
-        return SiteResult(site, latencies.size, requestsCount, lastStatus, latencies.sorted()
-            .getOrNull(latencies.size / 2))
+        return SiteResult(
+            site, minOf(latencies.size, requestsCount), requestsCount, lastStatus,
+            latencies.sorted().getOrNull(latencies.size / 2), successfulResponses,
+        )
     }
 
     private companion object {

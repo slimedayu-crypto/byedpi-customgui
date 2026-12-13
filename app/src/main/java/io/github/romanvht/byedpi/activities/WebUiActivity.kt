@@ -451,7 +451,8 @@ class WebUiActivity : AppCompatActivity() {
                 put("cmd", bestResult?.command.orEmpty())
                 put("score", bestResult?.successCount ?: 0)
                 put("total", bestResult?.totalRequests ?: 0)
-                put("percent", bestResult?.weightedPercentage ?: 0)
+                put("percent", bestResult?.successPercentage ?: 0)
+                put("successfulSites", bestResult?.successfulSites ?: 0)
             })
         }
     }
@@ -502,6 +503,7 @@ class WebUiActivity : AppCompatActivity() {
             put("bestCommand", best?.command.orEmpty())
             put("bestScore", best?.successCount ?: 0)
             put("bestTotal", best?.totalRequests ?: 0)
+            put("bestSuccessfulSites", best?.successfulSites ?: 0)
             put("strategies", JSONArray().apply {
                 state.strategies.forEach { result ->
                     val done = when {

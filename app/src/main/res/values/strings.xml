@@ -11,7 +11,7 @@
     <string name="speed_complete">Замер завершён. Скорость указана для этого сервера и текущей сети.</string>
     <string name="speed_incomplete">Часть скачиваний не завершилась. Повтори замер для сравнения.</string>
     <string name="speed_no_sample">Скачивание не завершилось</string>
-    <string name="preview_app_name" translatable="false">ByeByeDPI Speed Preview</string>
+    <string name="preview_app_name" translatable="false">ByeByeDPI Speed Preview 2</string>
     <string name="connection_active">Подключено</string>
     <string name="connection_inactive">Отключено</string>
     <string name="interface_choice_title">Выбери интерфейс</string>

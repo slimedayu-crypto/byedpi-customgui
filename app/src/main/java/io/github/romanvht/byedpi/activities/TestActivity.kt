@@ -169,7 +169,7 @@ class TestActivity : BaseActivity() {
                 best.successCount,
                 best.totalRequests,
                 best.weightedPercentage
-            ) + if (best.appList.isNotEmpty()) {
+            ) + " · HTTP 2xx: ${best.successfulSites}" + if (best.appList.isNotEmpty()) {
                 val appsOk = best.appList.count { it.status != AppCheckStatus.FAILED }
                 getString(R.string.test_best_apps, appsOk, best.appList.size)
             } else {

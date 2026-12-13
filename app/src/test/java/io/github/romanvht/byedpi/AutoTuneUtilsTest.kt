@@ -1,5 +1,6 @@
 package io.github.romanvht.byedpi
 
+import io.github.romanvht.byedpi.data.SiteResult
 import io.github.romanvht.byedpi.data.StrategyResult
 import io.github.romanvht.byedpi.utility.AutoTuneUtils
 import org.junit.Assert.assertEquals
@@ -70,6 +71,23 @@ class AutoTuneUtilsTest {
         val bad = strategy("-o1", success = 3, total = 10)
 
         assertNull(AutoTuneUtils.pickBest(listOf(bad)))
+    }
+
+    @Test
+    fun pickBest_doesNotTreatHttpErrorsAsSuccessfulSites() {
+        val reachable = strategy("-o1", success = 10, total = 10)
+        repeat(10) {
+            reachable.siteResults.add(SiteResult("site$it.com", 1, 1, 403, 100, 0))
+        }
+        val works = strategy("-o2", success = 8, total = 10)
+        repeat(8) {
+            works.siteResults.add(SiteResult("site$it.com", 1, 1, 200, 100, 1))
+        }
+
+        assertEquals(100, reachable.successPercentage)
+        assertEquals(0, reachable.successfulSitePercentage)
+        assertNull(AutoTuneUtils.pickBest(listOf(reachable)))
+        assertSame(works, AutoTuneUtils.pickBest(listOf(reachable, works)))
     }
 
     @Test

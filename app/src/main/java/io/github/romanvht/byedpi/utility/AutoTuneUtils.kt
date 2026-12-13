@@ -172,10 +172,9 @@ object AutoTuneUtils {
         val checked = completed.filter { it.appMaxPoints > 0 }
         val pool = if (checked.isNotEmpty()) checked else completed
 
-        return pool.maxWithOrNull(StrategyResult.qualityOrder)
-            ?.takeIf {
-                it.weightedPercentage >= MIN_APPLY_PERCENT &&
-                    (it.appMaxPoints == 0 || it.appSuccessPercentage >= MIN_APP_PERCENT)
-            }
+        return pool.filter {
+            it.verifiedPercentage >= MIN_APPLY_PERCENT &&
+                (it.appMaxPoints == 0 || it.appSuccessPercentage >= MIN_APP_PERCENT)
+        }.maxWithOrNull(compareBy<StrategyResult> { it.verifiedPercentage }.then(StrategyResult.qualityOrder))
     }
 }

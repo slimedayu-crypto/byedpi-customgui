@@ -137,7 +137,6 @@ object HealthMonitor {
             requestsCount = 1,
             requestTimeout = PROBE_TIMEOUT_SEC,
             concurrentRequests = PROBE_SITES,
-            requireSuccessfulStatus = false,
         )
         if (results.isEmpty()) return null
         val ok = results.count { it.successCount > 0 }

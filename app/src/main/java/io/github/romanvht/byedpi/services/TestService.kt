@@ -56,7 +56,10 @@ class TestService : Service() {
         @Volatile
         private var resumeMode: Mode? = null
 
-        fun start(context: Context) = begin(context, auto = false, resume = null)
+        fun start(context: Context) {
+            val (status, mode) = appStatus
+            begin(context, auto = false, resume = mode.takeIf { status == AppStatus.Running })
+        }
 
         /**
          * Quick automatic test: tries the most promising strategies, stops at the first good one,
@@ -196,6 +199,7 @@ class TestService : Service() {
             var prepared = false
             var failed = false
             var finishedAll = false
+            var pausedConnection = false
             val auto = autoRun
             val strategies = mutableListOf<StrategyResult>()
             val stopWatcher = launch {
@@ -222,6 +226,7 @@ class TestService : Service() {
                 getPreferences().edit(commit = true) { putBoolean("is_test_running", true) }
                 publish(strategies, 0)
                 ServiceManager.waitStop()
+                pausedConnection = true
                 val configurations = withContext(Dispatchers.IO) {
                     options.commands.map { command ->
                         runCatching { testConfiguration(this@TestService, command, options.host, options.port) }
@@ -277,6 +282,9 @@ class TestService : Service() {
                     @Suppress("DEPRECATION")
                     stopForeground(true)
                     stopSelfResult(lastStartId)
+                    val resume = resumeMode
+                    autoRun = false
+                    resumeMode = null
                     mutableState.value = if (prepared) TestState(
                         runId = previous.runId,
                         isLoaded = true,
@@ -284,6 +292,7 @@ class TestService : Service() {
                         failed = failed,
                     ) else previous.copy(failed = failed)
                     if (auto) finishAuto(strategies, apply = finishedAll && !failed)
+                    if (pausedConnection) resume?.let { ServiceManager.restart(applicationContext, it) }
                 }
             }
         }
@@ -314,7 +323,6 @@ class TestService : Service() {
                         requestsCount = settings.requestsCount,
                         requestTimeout = settings.requestTimeout,
                         concurrentRequests = settings.requestLimit,
-                        requireSuccessfulStatus = true,
                         onSiteChecked = { result ->
                             withContext(Dispatchers.Main.immediate) {
                                 // One point per reachable site keeps the score comparable
@@ -506,9 +514,6 @@ class TestService : Service() {
 
     private fun finishAuto(strategies: List<StrategyResult>, apply: Boolean) {
         val app = applicationContext
-        val resume = resumeMode
-        autoRun = false
-        resumeMode = null
         val best = if (apply) AutoTuneUtils.pickBest(strategies) else null
         if (best != null) {
             app.getPreferences().edit(commit = true) { putString("byedpi_cmd_args", best.command) }
@@ -519,8 +524,6 @@ class TestService : Service() {
             Toast.makeText(app, R.string.auto_strategy_not_found, Toast.LENGTH_LONG).show()
         }
         HealthMonitor.onTuneFinished(best != null)
-        // Never leave the user without the bypass they had running before the test.
-        resume?.let { ServiceManager.restart(app, it) }
     }
 
     private fun snapshot(strategies: List<StrategyResult>): List<StrategyResult> =

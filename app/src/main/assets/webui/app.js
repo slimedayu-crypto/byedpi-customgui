@@ -248,7 +248,7 @@
     const best = (state.best && state.best.total > 0) ? state.best : null;
     if (best) {
       $('bestScore').innerHTML = `${best.score}<i>/${best.total}</i>`;
-      $('bestSub').textContent = `${best.percent}% доменов`;
+      $('bestSub').textContent = `Ответили ${best.score}/${best.total} · HTTP 2xx: ${best.successfulSites}`;
     } else {
       $('bestScore').innerHTML = '—<i>/—</i>';
       $('bestSub').textContent = 'проверка ещё не запускалась';
@@ -452,10 +452,10 @@
 
     if (running && live) {
       $('bestScore').innerHTML = `${live.score}<i>/${live.done}</i>`;
-      $('bestSub').textContent = Math.round(live.pct) + '% доменов · идёт проверка';
+      $('bestSub').textContent = Math.round(live.pct) + '% ответили · идёт проверка';
     } else if (t.bestTotal) {
       $('bestScore').innerHTML = `${t.bestScore}<i>/${t.bestTotal}</i>`;
-      $('bestSub').textContent = Math.round(t.bestScore * 100 / t.bestTotal) + '% доменов';
+      $('bestSub').textContent = `Ответили ${t.bestScore}/${t.bestTotal} · HTTP 2xx: ${t.bestSuccessfulSites}`;
     } else if (running) {
       $('bestSub').textContent = 'идёт проверка · проверено стратегий: ' + checked;
     }
