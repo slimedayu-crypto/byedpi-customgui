@@ -53,6 +53,7 @@ class TestService : Service() {
         // Set before the service starts and read by it; autoRun is also read from an IO thread.
         @Volatile
         private var autoRun = false
+        private var tiktokRun = false
         @Volatile
         private var resumeMode: Mode? = null
 
@@ -71,9 +72,15 @@ class TestService : Service() {
             begin(context, auto = true, resume = if (status == AppStatus.Running) mode else null)
         }
 
-        private fun begin(context: Context, auto: Boolean, resume: Mode?) {
+        fun startTikTok(context: Context) {
+            val (status, mode) = appStatus
+            begin(context, auto = false, resume = mode.takeIf { status == AppStatus.Running }, tiktok = true)
+        }
+
+        private fun begin(context: Context, auto: Boolean, resume: Mode?, tiktok: Boolean = false) {
             if (isRunning) return
             autoRun = auto
+            tiktokRun = tiktok
             resumeMode = resume
             ServiceManager.refresh(context)
             val previous = state.value
@@ -91,6 +98,7 @@ class TestService : Service() {
                 mutableState.value = previous.copy(failed = true)
                 Log.e(TAG, "Failed to start proxy tests", e)
                 autoRun = false
+                tiktokRun = false
                 resumeMode?.let { ServiceManager.restart(context, it) }
                 resumeMode = null
             }
@@ -201,6 +209,8 @@ class TestService : Service() {
             var finishedAll = false
             var pausedConnection = false
             val auto = autoRun
+            val tiktok = tiktokRun
+            var verifiedTikTok: StrategyResult? = null
             val strategies = mutableListOf<StrategyResult>()
             val stopWatcher = launch {
                 try {
@@ -215,7 +225,7 @@ class TestService : Service() {
                 if (state.value.isStopping) {
                     throw CancellationException("Proxy test stopped")
                 }
-                val options = withContext(Dispatchers.IO) { loadSettings() }
+                val options = withContext(Dispatchers.IO) { loadSettings(auto, tiktok) }
                 settings = options
                 if (options.sites.isEmpty()) {
                     Toast.makeText(this@TestService, R.string.test_settings_domain_empty, Toast.LENGTH_LONG).show()
@@ -240,7 +250,8 @@ class TestService : Service() {
                     publish(strategies, index + 1)
                     val configuration = configurations[index].getOrNull()
                     if (configuration == null || !checkStrategy(strategy, strategies, configuration, options)) {
-                        resetStrategyResult(strategy, options)
+                        strategy.engineError = if (configuration == null) "INVALID_STRATEGY" else "PROXY_STOPPED"
+                        if (strategy.siteResults.isEmpty()) resetStrategyResult(strategy, options)
                     }
                     strategy.isCompleted = true
                     publish(strategies)
@@ -249,8 +260,13 @@ class TestService : Service() {
                     currentStrategy = null
                     delay((options.delaySec * 500L).coerceAtLeast(300L))
                 }
-                if (auto && !failed) {
-                    verifyBest(strategies, options)
+                if (auto) {
+                    AutoTuneUtils.pickBest(strategies)?.let { verifyCandidate(it, strategies, options) }
+                } else if (tiktok) {
+                    val candidate = pickTikTokCandidate(strategies)
+                    if (candidate != null && verifyCandidate(candidate, strategies, options) &&
+                        pickTikTokCandidate(listOf(candidate)) != null
+                    ) verifiedTikTok = candidate
                 }
                 finishedAll = true
             } catch (e: CancellationException) {
@@ -284,6 +300,7 @@ class TestService : Service() {
                     stopSelfResult(lastStartId)
                     val resume = resumeMode
                     autoRun = false
+                    tiktokRun = false
                     resumeMode = null
                     mutableState.value = if (prepared) TestState(
                         runId = previous.runId,
@@ -292,7 +309,11 @@ class TestService : Service() {
                         failed = failed,
                     ) else previous.copy(failed = failed)
                     if (auto) finishAuto(strategies, apply = finishedAll && !failed)
+                    val tiktokApplied = if (tiktok && finishedAll && !failed) applyTikTok(verifiedTikTok) else false
                     if (pausedConnection) resume?.let { ServiceManager.restart(applicationContext, it) }
+                    if (tiktokApplied && resume == null) {
+                        Toast.makeText(this@TestService, R.string.tiktok_connect_after_test, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -441,15 +462,14 @@ class TestService : Service() {
         }
     }
 
-    private fun loadSettings(): TestSettings {
+    private fun loadSettings(auto: Boolean, tiktok: Boolean): TestSettings {
         val prefs = getPreferences()
         val userCommands = prefs.getBoolean("byedpi_proxytest_usercommands", false)
         val sniValue = prefs.getStringNotNull("byedpi_proxytest_sni", "google.com")
         val content = if (userCommands) prefs.getStringNotNull("byedpi_proxytest_commands", "")
         else assets.open("proxytest_strategies.list").bufferedReader().use { it.readText() }
         val lines = content.replace("{sni}", "\"${sniValue}\"").lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val auto = autoRun
-        val commands = if (auto) AutoTuneUtils.candidates(this, lines) else lines
+        val commands = if (auto || tiktok) AutoTuneUtils.candidates(this, lines) else lines
         val host = prefs.getStringNotNull("byedpi_proxy_ip", "127.0.0.1")
         val port = prefs.getIntStringNotNull("byedpi_proxy_port", 1080)
         val delaySec = prefs.getIntStringNotNull("byedpi_proxytest_delay", 1).coerceAtLeast(0)
@@ -457,8 +477,18 @@ class TestService : Service() {
         val requestTimeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceAtLeast(1)
         val requestLimit = prefs.getIntStringNotNull("byedpi_proxytest_limit", 20).coerceAtLeast(1)
         DomainListUtils.syncLists(this)
-        val sites = DomainListUtils.getActiveDomains(this).toList()
-        val appPackages = if (auto) whitelistedApps() else emptyList()
+        val sites = if (tiktok) {
+            assets.open("proxytest_tiktok.sites").bufferedReader().useLines { lines ->
+                lines.map(String::trim).filter { it.isNotEmpty() }.distinct().toList()
+            }
+        } else DomainListUtils.getActiveDomains(this).toList()
+        val appPackages = when {
+            tiktok -> AppCheckProfiles.tiktokPackages.filter { packageName ->
+                runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+            }.ifEmpty { listOf("com.zhiliaoapp.musically") }
+            auto -> whitelistedApps()
+            else -> emptyList()
+        }
         return TestSettings(sites, commands, host, port, delaySec, requestsCount, requestTimeout,
             requestLimit, appPackages)
     }
@@ -488,14 +518,15 @@ class TestService : Service() {
      * Re-runs the best automatic candidate before applying it. A single lucky pass should not
      * silently replace a working bypass; the second pass uses at least two attempts per site.
      */
-    private suspend fun verifyBest(strategies: MutableList<StrategyResult>, settings: TestSettings) {
-        val best = AutoTuneUtils.pickBest(strategies) ?: return
+    private suspend fun verifyCandidate(
+        best: StrategyResult, strategies: MutableList<StrategyResult>, settings: TestSettings
+    ): Boolean {
 
         val configuration = try {
             testConfiguration(this, best.command, settings.host, settings.port)
         } catch (e: Exception) {
             Log.e(TAG, "Cannot prepare strategy verification", e)
-            return
+            return false
         }
 
         val verifySettings = settings.copy(requestsCount = maxOf(2, settings.requestsCount))
@@ -510,6 +541,38 @@ class TestService : Service() {
         saveResults(strategies)
         stopEngine()
         Log.i(TAG, "Verified best strategy: $firstScore -> ${best.weightedPercentage}")
+        return verified
+    }
+
+    private fun pickTikTokCandidate(strategies: List<StrategyResult>): StrategyResult? =
+        strategies.filter { result ->
+            result.engineError == null && result.isCompleted && result.totalRequests > 0 &&
+                result.successfulSites >= 2 && result.appList.any { it.status == AppCheckStatus.WORKING }
+        }.maxWithOrNull(compareBy<StrategyResult> { it.successfulSites }.then(StrategyResult.qualityOrder))
+
+    private fun applyTikTok(strategy: StrategyResult?): Boolean {
+        if (strategy == null) {
+            Toast.makeText(this, R.string.tiktok_strategy_not_found, Toast.LENGTH_LONG).show()
+            return false
+        }
+        val prefs = getPreferences()
+        val selected = prefs.getStringSet("selected_apps", emptySet()).orEmpty()
+        prefs.edit(commit = true) {
+            putBoolean("byedpi_enable_cmd_settings", true)
+            putString("byedpi_cmd_args", strategy.command)
+            when (prefs.getString("applist_type", "disable")) {
+                "blacklist" -> putStringSet("selected_apps", selected - AppCheckProfiles.tiktokPackages)
+                "whitelist" -> {
+                    val installed = AppCheckProfiles.tiktokPackages.filter {
+                        runCatching { packageManager.getApplicationInfo(it, 0) }.isSuccess
+                    }
+                    putStringSet("selected_apps", selected + installed)
+                }
+            }
+        }
+        HistoryUtils(this).addCommand(strategy.command)
+        Toast.makeText(this, R.string.tiktok_strategy_applied, Toast.LENGTH_LONG).show()
+        return true
     }
 
     private fun finishAuto(strategies: List<StrategyResult>, apply: Boolean) {

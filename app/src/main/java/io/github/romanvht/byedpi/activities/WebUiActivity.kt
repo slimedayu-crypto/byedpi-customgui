@@ -697,6 +697,18 @@ class WebUiActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun startTikTokTune() {
+            runOnUiThread { if (!TestService.isRunning) TestService.startTikTok(this@WebUiActivity) }
+        }
+
+        @JavascriptInterface
+        fun copyTestLog() {
+            runOnUiThread {
+                io.github.romanvht.byedpi.utility.TestLog.copy(this@WebUiActivity, TestService.state.value)
+            }
+        }
+
+        @JavascriptInterface
         fun stopTune() {
             runOnUiThread { if (TestService.isRunning) TestService.stop() }
         }

@@ -1,0 +1,42 @@
+package io.github.romanvht.byedpi.utility
+
+import android.content.Context
+import android.widget.Toast
+import io.github.romanvht.byedpi.BuildConfig
+import io.github.romanvht.byedpi.R
+import io.github.romanvht.byedpi.data.TestState
+
+object TestLog {
+    fun copy(context: Context, state: TestState) {
+        val completed = state.strategies.filter { it.isCompleted }
+        if (completed.isEmpty()) {
+            Toast.makeText(context, R.string.test_log_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val text = buildString {
+            appendLine("ByeByeDPI ${BuildConfig.VERSION_NAME}")
+            appendLine("Network: ${AutoTuneUtils.networkKey(context).substringBefore(':')}")
+            appendLine("Failed: ${state.failed} · Interrupted: ${state.wasInterrupted}")
+            completed.forEach { strategy ->
+                appendLine()
+                appendLine(strategy.command)
+                strategy.engineError?.let { appendLine("Proxy: $it") }
+                appendLine("Reachable: ${strategy.successCount}/${strategy.totalRequests} · HTTP 2xx: ${strategy.successfulSites}")
+                strategy.siteResults.forEach { site ->
+                    val details = listOfNotNull(
+                        "${site.successCount}/${site.totalCount}",
+                        site.httpStatus?.let { "HTTP $it" },
+                        site.responseLatencyMs?.let { "$it ms" },
+                        site.transportError,
+                    )
+                    appendLine("${site.site} — ${details.joinToString(" · ")}")
+                }
+                strategy.appList.forEach { app ->
+                    appendLine("${app.appName} — ${app.status.name} · ${app.latencyMs} ms")
+                }
+            }
+        }
+        ClipboardUtils.copy(context, text, "ByeByeDPI test")
+    }
+}

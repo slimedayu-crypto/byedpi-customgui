@@ -438,6 +438,7 @@
     const checked = list.filter(s => (s.done || 0) > 0).length;
 
     $('inlineStart').disabled = running;
+    $('tiktokStart').disabled = running;
     $('inlineStop').disabled = !running;
     $('inlineStop').textContent = t.stopping ? 'Стоп…' : 'Стоп';
 
@@ -860,6 +861,11 @@
 
   $('tuneStart').addEventListener('click', () => call('startTune'));
   $('tuneStop').addEventListener('click', () => call('stopTune'));
+
+  $('tiktokStart').addEventListener('click', () => {
+    call('startTikTokTune');
+  });
+  $('copyTestLog').addEventListener('click', () => call('copyTestLog'));
 
   $('inlineStart').addEventListener('click', () => {
     call('startTune');

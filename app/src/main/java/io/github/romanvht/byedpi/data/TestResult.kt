@@ -31,6 +31,7 @@ data class StrategyResult(
     var appMaxPoints: Int = 0,
     // Nullable so old saved results (without this field) stay readable.
     var appResults: MutableList<AppCheckResult>? = null,
+    var engineError: String? = null,
 ) {
     val successPercentage: Int
         get() = if (totalRequests > 0) (successCount * 100) / totalRequests else 0
@@ -95,4 +96,5 @@ data class SiteResult(
     val httpStatus: Int? = null,
     val responseLatencyMs: Long? = null,
     val successfulResponses: Int? = null,
+    val transportError: String? = null,
 )

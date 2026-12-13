@@ -47,6 +47,7 @@ class SiteResultAdapter : RecyclerView.Adapter<SiteResultAdapter.SiteViewHolder>
             val value = listOfNotNull(
                 "${site.successCount}/${site.totalCount}",
                 site.httpStatus?.let { "HTTP $it" },
+                site.transportError,
                 site.responseLatencyMs?.let { "$it ms" },
             )
             rows.add(Row(site.site, value.joinToString(" · ")))

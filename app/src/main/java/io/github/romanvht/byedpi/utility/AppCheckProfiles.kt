@@ -85,5 +85,7 @@ object AppCheckProfiles {
         "org.mozilla.firefox" to https("www.mozilla.org", "/", "mozilla"),
     )
 
+    val tiktokPackages: Set<String> = profiles.filterValues { it.url.startsWith("https://www.tiktok.com/") }.keys
+
     fun endpointFor(packageName: String): AppEndpoint? = profiles[packageName]
 }

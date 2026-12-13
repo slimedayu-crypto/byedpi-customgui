@@ -16,6 +16,10 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URL
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import kotlin.coroutines.coroutineContext
 
 class SiteCheckUtils(
@@ -57,7 +61,7 @@ class SiteCheckUtils(
             URL(formattedUrl)
         } catch (_: Exception) {
             Log.e("SiteChecker", "Invalid URL: $formattedUrl")
-            return SiteResult(site, 0, requestsCount)
+            return SiteResult(site, 0, requestsCount, transportError = "INVALID_URL")
         }
 
         val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(proxyIp, proxyPort))
@@ -65,6 +69,7 @@ class SiteCheckUtils(
         val latencies = mutableListOf<Long>()
         var lastStatus: Int? = null
         var successfulResponses = 0
+        var transportError: String? = null
         for (attempt in 0 until attempts) {
             coroutineContext.ensureActive()
             if (successfulResponses >= requestsCount) break
@@ -101,7 +106,10 @@ class SiteCheckUtils(
                     count
                 } ?: 0L
 
-                if (declared >= 0 && read < wanted) continue
+                if (declared >= 0 && read < wanted) {
+                    transportError = "INCOMPLETE_BODY"
+                    continue
+                }
                 if (status in 200..299) {
                     if (read == 0L && declared != 0L && status != 204 && status != 205) continue
                     successfulResponses++
@@ -110,6 +118,13 @@ class SiteCheckUtils(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                transportError = when (e) {
+                    is UnknownHostException -> "DNS"
+                    is SocketTimeoutException -> "TIMEOUT"
+                    is SSLException -> "TLS"
+                    is ConnectException -> "CONNECT"
+                    else -> "IO"
+                }
                 Log.d("SiteChecker", "Could not read $site", e)
             } finally {
                 connection?.disconnect()
@@ -117,7 +132,7 @@ class SiteCheckUtils(
         }
         return SiteResult(
             site, minOf(latencies.size, requestsCount), requestsCount, lastStatus,
-            latencies.sorted().getOrNull(latencies.size / 2), successfulResponses,
+            latencies.sorted().getOrNull(latencies.size / 2), successfulResponses, transportError.takeIf { latencies.isEmpty() },
         )
     }
 

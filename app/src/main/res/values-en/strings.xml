@@ -1,4 +1,9 @@
 <resources>
+    <string name="tiktok_tune_title">Tune for TikTok</string>
+    <string name="tiktok_strategy_not_found">No TikTok strategy passed verification. Open the test log.</string>
+    <string name="tiktok_strategy_applied">TikTok strategy applied. Reopen TikTok.</string>
+    <string name="tiktok_connect_after_test">Connect the VPN and reopen TikTok.</string>
+    <string name="test_log_empty">Run a test to generate a log.</string>
     <string name="speed_title">Compare speed</string>
     <string name="speed_explanation">Four 5 MB downloads from Cloudflare compare a direct connection with the local ByeByeDPI SOCKS proxy. Connect ByeByeDPI before the test.</string>
     <string name="speed_direct">Direct</string>

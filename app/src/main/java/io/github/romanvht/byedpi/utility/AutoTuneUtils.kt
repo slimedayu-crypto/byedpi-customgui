@@ -165,7 +165,7 @@ object AutoTuneUtils {
      * Faster HTTP responses break ties between equally reliable candidates.
      */
     fun pickBest(results: List<StrategyResult>): StrategyResult? {
-        val completed = results.filter { it.isCompleted && it.totalRequests > 0 }
+        val completed = results.filter { it.isCompleted && it.totalRequests > 0 && it.engineError == null }
         if (completed.isEmpty()) return null
 
         // If apps were checked, only compare strategies that were checked against them too.

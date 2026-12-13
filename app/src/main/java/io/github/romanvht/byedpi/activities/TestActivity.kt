@@ -114,6 +114,11 @@ class TestActivity : BaseActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_test_tiktok -> {
+                if (!TestService.isRunning) TestService.startTikTok(this)
+                true
+            }
+
             R.id.action_copy_log -> {
                 copyLog()
                 true
@@ -201,6 +206,7 @@ class TestActivity : BaseActivity() {
                     strategy.isCompleted = value.isCompleted
                     strategy.siteResults.clear()
                     strategy.siteResults.addAll(value.siteResults)
+                    strategy.engineError = value.engineError
                     strategy.appPoints = value.appPoints
                     strategy.appMaxPoints = value.appMaxPoints
                     strategy.appResults = value.appList.toMutableList()
@@ -237,37 +243,6 @@ class TestActivity : BaseActivity() {
     }
 
     private fun copyLog() {
-        val completeStrategies = strategies.filter { it.isCompleted }
-
-        if (completeStrategies.isEmpty()) {
-            Toast.makeText(this, R.string.toast_copied, Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val sb = StringBuilder()
-
-        completeStrategies.forEach { strategy ->
-            sb.appendLine("${strategy.command}\n")
-
-            strategy.siteResults.forEach { site ->
-                val status = site.httpStatus?.let { " · HTTP $it" }.orEmpty()
-                val latency = site.responseLatencyMs?.let { " · $it ms" }.orEmpty()
-                sb.appendLine("${site.site} - ${site.successCount}/${site.totalCount}$status$latency")
-            }
-
-            strategy.appList.forEach { app ->
-                sb.appendLine("${app.appName} (${app.packageName}) - ${app.status.name}" +
-                    if (app.status == AppCheckStatus.FAILED) "" else " · ${app.latencyMs} ms")
-            }
-
-            sb.appendLine("\n${strategy.successCount}/${strategy.totalRequests}")
-            sb.appendLine("-------------")
-        }
-
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        val clip = android.content.ClipData.newPlainText("proxy_test_log", sb.toString())
-        clipboard.setPrimaryClip(clip)
-
-        Toast.makeText(this, R.string.toast_copied, Toast.LENGTH_SHORT).show()
+        io.github.romanvht.byedpi.utility.TestLog.copy(this, TestService.state.value)
     }
 }
