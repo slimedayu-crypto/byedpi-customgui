@@ -1,9 +1,13 @@
 package io.github.romanvht.byedpi
 
+import io.github.romanvht.byedpi.data.AppCheckResult
+import io.github.romanvht.byedpi.data.AppCheckStatus
 import io.github.romanvht.byedpi.data.SiteResult
 import io.github.romanvht.byedpi.data.StrategyResult
 import io.github.romanvht.byedpi.utility.AutoTuneUtils
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -94,4 +98,17 @@ class AutoTuneUtilsTest {
     fun pickBest_handlesEmptyList() {
         assertNull(AutoTuneUtils.pickBest(emptyList()))
     }
+    @Test
+    fun tiktokPositiveAppProbeWithZeroSitesTriggersVerificationWithoutApplying() {
+        val timedOut = strategy("timeout", success = 0, total = 7)
+        val candidate = strategy("candidate", success = 0, total = 7)
+        candidate.addAppResult(AppCheckResult("com.zhiliaoapp.musically", "TikTok", AppCheckStatus.WORKING, 2651, true))
+
+        assertEquals(listOf(candidate), AutoTuneUtils.tiktokVerificationCandidates(listOf(timedOut, candidate)))
+        assertFalse(AutoTuneUtils.tiktokCanApply(candidate))
+        candidate.siteResults.add(SiteResult("one", 1, 1, 200, 100, 1))
+        candidate.siteResults.add(SiteResult("two", 1, 1, 200, 100, 1))
+        assertTrue(AutoTuneUtils.tiktokCanApply(candidate))
+    }
+
 }

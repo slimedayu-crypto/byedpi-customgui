@@ -22,6 +22,10 @@ object TestLog {
                 appendLine()
                 appendLine(strategy.command)
                 strategy.engineError?.let { appendLine("Proxy: $it") }
+                strategy.controlResult?.let {
+                    val detail = it.httpStatus?.let { status -> "HTTP $status" } ?: it.transportError
+                    appendLine("Cloudflare control: ${detail ?: "no response"}")
+                }
                 appendLine("Reachable: ${strategy.successCount}/${strategy.totalRequests} · HTTP 2xx: ${strategy.successfulSites}")
                 strategy.siteResults.forEach { site ->
                     val details = listOfNotNull(

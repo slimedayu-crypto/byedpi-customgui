@@ -40,7 +40,7 @@ android {
             isShrinkResources = true
         }
         debug {
-            applicationIdSuffix = ".preview.tiktok"
+            applicationIdSuffix = ".preview.tiktok2"
             buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}-debug\"")
         }
     }

@@ -263,10 +263,15 @@ class TestService : Service() {
                 if (auto) {
                     AutoTuneUtils.pickBest(strategies)?.let { verifyCandidate(it, strategies, options) }
                 } else if (tiktok) {
-                    val candidate = pickTikTokCandidate(strategies)
-                    if (candidate != null && verifyCandidate(candidate, strategies, options) &&
-                        pickTikTokCandidate(listOf(candidate)) != null
-                    ) verifiedTikTok = candidate
+                    val candidates = AutoTuneUtils.tiktokVerificationCandidates(strategies)
+                    for (candidate in candidates) {
+                        if (verifyCandidate(candidate, strategies, options) &&
+                            AutoTuneUtils.tiktokCanApply(candidate)
+                        ) {
+                            verifiedTikTok = candidate
+                            break
+                        }
+                    }
                 }
                 finishedAll = true
             } catch (e: CancellationException) {
@@ -339,11 +344,16 @@ class TestService : Service() {
                         "::", "[::]" -> "::1"
                         else -> configuration.host
                     }
-                    SiteCheckUtils(host, configuration.port).checkSitesAsync(
+                    if (settings.tiktok) {
+                        checkApps(strategy, strategies, settings, host, configuration.port)
+                    }
+                    val siteChecker = SiteCheckUtils(host, configuration.port)
+                    siteChecker.checkSitesAsync(
                         sites = settings.sites,
                         requestsCount = settings.requestsCount,
                         requestTimeout = settings.requestTimeout,
                         concurrentRequests = settings.requestLimit,
+                        retrySingleFailure = !settings.tiktok,
                         onSiteChecked = { result ->
                             withContext(Dispatchers.Main.immediate) {
                                 // One point per reachable site keeps the score comparable
@@ -355,7 +365,15 @@ class TestService : Service() {
                             }
                         }
                     )
-                    if (settings.appPackages.isNotEmpty()) {
+                    if (settings.tiktok && strategy.successCount == 0) {
+                        val control = siteChecker.checkSitesAsync(
+                            sites = listOf("https://speed.cloudflare.com/__down?bytes=0"),
+                            requestsCount = 1,
+                            requestTimeout = settings.requestTimeout,
+                            retrySingleFailure = false,
+                        ).single()
+                        strategy.controlResult = control
+                    } else if (!settings.tiktok && settings.appPackages.isNotEmpty()) {
                         checkApps(strategy, strategies, settings, host, configuration.port)
                     }
                     true
@@ -394,12 +412,12 @@ class TestService : Service() {
         val checker = AppCheckUtils(
             proxyIp = host,
             proxyPort = port,
-            timeoutMs = APP_CHECK_TIMEOUT_MS,
+            timeoutMs = if (settings.tiktok) (settings.requestTimeout * 1000).toInt() else APP_CHECK_TIMEOUT_MS,
             retryFailed = false,
             // Markers live near the top of the page, 128 KB is plenty and saves traffic.
             bodyLimitBytes = APP_CHECK_BODY_BYTES,
         )
-        checker.checkApps(settings.appPackages, concurrency = APP_CHECK_CONCURRENCY) { result ->
+        checker.checkApps(settings.appPackages, concurrency = if (settings.tiktok) 1 else APP_CHECK_CONCURRENCY) { result ->
             val status = when (result.status) {
                 AppCheckUtils.Status.WORKING -> AppCheckStatus.WORKING
                 AppCheckUtils.Status.PARTIAL -> AppCheckStatus.PARTIAL
@@ -489,8 +507,13 @@ class TestService : Service() {
             auto -> whitelistedApps()
             else -> emptyList()
         }
-        return TestSettings(sites, commands, host, port, delaySec, requestsCount, requestTimeout,
-            requestLimit, appPackages)
+        return TestSettings(
+            sites, commands, host, port, delaySec,
+            if (tiktok) 1 else requestsCount,
+            if (tiktok) 7L else requestTimeout,
+            if (tiktok) 2 else requestLimit,
+            appPackages, tiktok,
+        )
     }
 
     /** Apps that ByeDPI processes (whitelist) are checked with every auto candidate. */
@@ -529,13 +552,20 @@ class TestService : Service() {
             return false
         }
 
-        val verifySettings = settings.copy(requestsCount = maxOf(2, settings.requestsCount))
+        val verifySettings = settings.copy(
+            requestsCount = maxOf(2, settings.requestsCount),
+            requestTimeout = if (settings.tiktok) 12L else settings.requestTimeout,
+        )
         val firstScore = best.weightedPercentage
+        best.controlResult = null
         resetStrategyResult(best, verifySettings)
         best.isCompleted = false
         publish(strategies)
         val verified = checkStrategy(best, strategies, configuration, verifySettings)
-        if (!verified) resetStrategyResult(best, settings)
+        if (!verified) {
+            best.engineError = "VERIFICATION_PROXY_STOPPED"
+            if (best.siteResults.isEmpty()) resetStrategyResult(best, settings)
+        }
         best.isCompleted = true
         publish(strategies)
         saveResults(strategies)
@@ -543,12 +573,6 @@ class TestService : Service() {
         Log.i(TAG, "Verified best strategy: $firstScore -> ${best.weightedPercentage}")
         return verified
     }
-
-    private fun pickTikTokCandidate(strategies: List<StrategyResult>): StrategyResult? =
-        strategies.filter { result ->
-            result.engineError == null && result.isCompleted && result.totalRequests > 0 &&
-                result.successfulSites >= 2 && result.appList.any { it.status == AppCheckStatus.WORKING }
-        }.maxWithOrNull(compareBy<StrategyResult> { it.successfulSites }.then(StrategyResult.qualityOrder))
 
     private fun applyTikTok(strategy: StrategyResult?): Boolean {
         if (strategy == null) {

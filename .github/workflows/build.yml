@@ -39,14 +39,14 @@ jobs:
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           "$TOOLS/apksigner" verify --min-sdk-version 33 --max-sdk-version 33 --verbose "$APK"
           "$TOOLS/aapt" dump badging "$APK" > apk-metadata.txt
-          grep -E "^package: name='io.github.romanvht.byedpi.preview.tiktok'" apk-metadata.txt
+          grep -E "^package: name='io.github.romanvht.byedpi.preview.tiktok2'" apk-metadata.txt
           grep -E "^native-code:.*'arm64-v8a'" apk-metadata.txt
           grep -E "^native-code:.*'armeabi-v7a'" apk-metadata.txt
           grep -E "^sdkVersion:" apk-metadata.txt
-          cp "$APK" ByeByeDPI-TikTok-A32.apk
+          cp "$APK" ByeByeDPI-TikTok-A32-v2.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ByeByeDPI-TikTok-A32
-          path: ByeByeDPI-TikTok-A32.apk
+          name: ByeByeDPI-TikTok-A32-v2
+          path: ByeByeDPI-TikTok-A32-v2.apk
           if-no-files-found: error

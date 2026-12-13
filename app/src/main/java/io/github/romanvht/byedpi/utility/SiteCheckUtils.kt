@@ -32,6 +32,7 @@ class SiteCheckUtils(
         requestsCount: Int,
         requestTimeout: Long,
         concurrentRequests: Int = 20,
+        retrySingleFailure: Boolean = true,
         onSiteChecked: (suspend (SiteResult) -> Unit)? = null
     ): List<SiteResult> {
         val semaphore = Semaphore(concurrentRequests)
@@ -39,7 +40,7 @@ class SiteCheckUtils(
             sites.map { site ->
                 async {
                     semaphore.withPermit {
-                        val result = checkSiteAccess(site, requestsCount, requestTimeout)
+                        val result = checkSiteAccess(site, requestsCount, requestTimeout, retrySingleFailure)
                         coroutineContext.ensureActive()
                         onSiteChecked?.invoke(result)
                         result
@@ -53,6 +54,7 @@ class SiteCheckUtils(
         site: String,
         requestsCount: Int,
         timeout: Long,
+        retrySingleFailure: Boolean,
     ): SiteResult {
         val formattedUrl = if (site.startsWith("http://") || site.startsWith("https://")) site
         else "https://$site"
@@ -65,7 +67,7 @@ class SiteCheckUtils(
         }
 
         val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(proxyIp, proxyPort))
-        val attempts = maxOf(requestsCount, 2)
+        val attempts = if (retrySingleFailure) maxOf(requestsCount, 2) else requestsCount
         val latencies = mutableListOf<Long>()
         var lastStatus: Int? = null
         var successfulResponses = 0
@@ -76,6 +78,7 @@ class SiteCheckUtils(
             if (attempt > 0) delay(150)
 
             var connection: HttpURLConnection? = null
+            var headersReceived = false
             try {
                 connection = url.openConnection(proxy) as HttpURLConnection
                 val timeoutMs = timeout.coerceIn(1L, 60L).toInt() * 1000
@@ -87,6 +90,7 @@ class SiteCheckUtils(
 
                 val start = SystemClock.elapsedRealtime()
                 val status = connection.responseCode
+                headersReceived = status >= 100
                 val headersMs = SystemClock.elapsedRealtime() - start
                 lastStatus = status.takeIf { it >= 100 } ?: lastStatus
                 if (status !in 200..499 || status == 407) continue
@@ -120,7 +124,7 @@ class SiteCheckUtils(
             } catch (e: Exception) {
                 transportError = when (e) {
                     is UnknownHostException -> "DNS"
-                    is SocketTimeoutException -> "TIMEOUT"
+                    is SocketTimeoutException -> if (headersReceived) "TIMEOUT_BODY" else "TIMEOUT_RESPONSE"
                     is SSLException -> "TLS"
                     is ConnectException -> "CONNECT"
                     else -> "IO"

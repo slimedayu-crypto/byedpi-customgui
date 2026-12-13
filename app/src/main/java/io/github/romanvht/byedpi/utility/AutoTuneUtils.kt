@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import io.github.romanvht.byedpi.R
+import io.github.romanvht.byedpi.data.AppCheckStatus
 import io.github.romanvht.byedpi.data.StrategyResult
 
 /**
@@ -177,4 +178,16 @@ object AutoTuneUtils {
                 (it.appMaxPoints == 0 || it.appSuccessPercentage >= MIN_APP_PERCENT)
         }.maxWithOrNull(compareBy<StrategyResult> { it.verifiedPercentage }.then(StrategyResult.qualityOrder))
     }
+
+    fun tiktokVerificationCandidates(results: List<StrategyResult>): List<StrategyResult> =
+        results.filter { it.engineError == null && it.isCompleted &&
+            (it.successfulSites > 0 || it.appList.any { app -> app.status == AppCheckStatus.WORKING })
+        }.sortedWith(compareByDescending<StrategyResult> { it.successfulSites }
+            .then(StrategyResult.qualityOrder.reversed()))
+            .take(2)
+
+    fun tiktokCanApply(result: StrategyResult): Boolean =
+        result.engineError == null && result.isCompleted && result.successfulSites >= 2 &&
+            result.appList.any { it.status == AppCheckStatus.WORKING }
+
 }

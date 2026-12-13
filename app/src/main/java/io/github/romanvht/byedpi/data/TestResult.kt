@@ -32,6 +32,7 @@ data class StrategyResult(
     // Nullable so old saved results (without this field) stay readable.
     var appResults: MutableList<AppCheckResult>? = null,
     var engineError: String? = null,
+    var controlResult: SiteResult? = null,
 ) {
     val successPercentage: Int
         get() = if (totalRequests > 0) (successCount * 100) / totalRequests else 0
