@@ -181,16 +181,11 @@ class ThemePickerDialog(
 
         val themed = ContextThemeWrapper(context, R.style.Theme_ByeDPI)
         themed.theme.applyStyle(overlay, true)
-        val attrs = themed.obtainStyledAttributes(
-            intArrayOf(
-                android.R.attr.colorBackground,
-                androidx.appcompat.R.attr.colorPrimary,
-                com.google.android.material.R.attr.colorSurfaceContainer
-            )
-        )
-        val background = attrs.getColor(2, attrs.getColor(0, 0xFF101014.toInt()))
-        val accent = attrs.getColor(1, 0xFFFF2D2D.toInt())
-        attrs.recycle()
+        fun color(attribute: Int, fallback: Int): Int =
+            com.google.android.material.color.MaterialColors.getColor(themed, attribute, fallback)
+        val background = color(com.google.android.material.R.attr.colorSurfaceContainer,
+            color(android.R.attr.colorBackground, 0xFF101014.toInt()))
+        val accent = color(androidx.appcompat.R.attr.colorPrimary, 0xFFFF2D2D.toInt())
         return background to accent
     }
 

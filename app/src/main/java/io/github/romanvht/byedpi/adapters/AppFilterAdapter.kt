@@ -1,6 +1,9 @@
 package io.github.romanvht.byedpi.adapters
 
 import android.annotation.SuppressLint
+import android.widget.LinearLayout
+import io.github.romanvht.byedpi.utility.getPreferences
+import com.google.android.material.color.MaterialColors
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
@@ -29,10 +32,14 @@ class AppFilterAdapter(
     private val onFilteredCountChanged: (Int) -> Unit,
 ) : RecyclerView.Adapter<AppFilterAdapter.ViewHolder>(), Filterable {
 
+    private val style = context.getPreferences().getString("app_theme", "")
+    private val tiles = style in setOf("gauge", "bricks", "pixel", "flow", "tuner")
     private val appContext = context.applicationContext
     private val pm = appContext.packageManager
     private val originalApps: List<AppInfo> = allApps
-    private val filteredApps: MutableList<AppInfo> = allApps.toMutableList()
+    private val order = compareByDescending<AppInfo> { it.isSelected }
+        .thenBy { it.appName.lowercase() }.thenBy { it.packageName }
+    private val filteredApps = allApps.sortedWith(order).toMutableList()
     private val adapterScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val results = mutableMapOf<String, AppCheckUtils.Result>()
 
@@ -52,12 +59,28 @@ class AppFilterAdapter(
             .inflate(R.layout.item_app_filter, parent, false)
         val holder = ViewHolder(view)
 
+        if (tiles) {
+            val d = parent.resources.displayMetrics.density
+            val pad = (8 * d).toInt()
+            val tile = view as LinearLayout
+            tile.orientation = LinearLayout.VERTICAL
+            tile.gravity = android.view.Gravity.CENTER
+            tile.setPadding(pad, pad, pad, 0)
+            (tile.layoutParams as RecyclerView.LayoutParams).setMargins(pad/2,pad/2,pad/2,pad/2)
+            (holder.appName.parent as View).layoutParams = LinearLayout.LayoutParams(-1, -2)
+            holder.appName.gravity = android.view.Gravity.CENTER
+            holder.appName.textSize = 13f
+            holder.appCheckBox.minHeight = 0
+        }
         holder.itemView.setOnClickListener {
             val position = holder.bindingAdapterPosition
             if (position != RecyclerView.NO_POSITION) {
                 val app = filteredApps[position]
                 app.isSelected = !app.isSelected
-                notifyItemChanged(position)
+                filteredApps.sortWith(order)
+                val destination = filteredApps.indexOf(app)
+                if (destination != position) notifyItemMoved(position, destination)
+                notifyItemChanged(destination)
                 onSelectionChanged()
             }
         }
@@ -82,6 +105,18 @@ class AppFilterAdapter(
         }
 
         holder.appCheckBox.isChecked = app.isSelected
+        if (tiles) {
+            holder.appPackageName.visibility = View.GONE
+            val view = holder.itemView
+            val accent = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorPrimary)
+            val base = MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurface)
+            val d = view.resources.displayMetrics.density
+            view.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = d * when (style) { "pixel" -> 0f; "flow" -> 32f; else -> 14f }
+                setColor(androidx.core.graphics.ColorUtils.blendARGB(base, accent, if (app.isSelected) .26f else .07f))
+                if (app.isSelected) setStroke((d*2).toInt(), accent)
+            }
+        }
 
         if (result == null) {
             holder.statusRow.visibility = View.GONE
@@ -166,7 +201,7 @@ class AppFilterAdapter(
             override fun publishResults(constraint: CharSequence, filterResults: FilterResults) {
                 val newList = (filterResults.values as List<*>).filterIsInstance<AppInfo>()
                 filteredApps.clear()
-                filteredApps.addAll(newList)
+                filteredApps.addAll(newList.sortedWith(order))
                 notifyDataSetChanged()
                 onFilteredCountChanged(filteredApps.size)
             }

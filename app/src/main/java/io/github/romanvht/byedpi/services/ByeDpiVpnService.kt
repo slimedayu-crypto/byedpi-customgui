@@ -121,13 +121,13 @@ class ByeDpiVpnService : VpnService() {
             builder.addDnsServer(configuration.dns)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setMetered(false)
-        }
+        // On Android 10+ false delegates metering to the underlying networks.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
 
         when (configuration.appListType) {
             "blacklist" -> {
-                for (packageName in configuration.apps) {
+                for (packageName in configuration.apps.distinct()) {
+                    if (packageName == applicationContext.packageName) continue
                     try {
                         builder.addDisallowedApplication(packageName)
                     } catch (e: Exception) {
@@ -140,7 +140,8 @@ class ByeDpiVpnService : VpnService() {
 
             "whitelist" -> {
                 val added = mutableSetOf<String>()
-                for (packageName in configuration.apps) {
+                for (packageName in configuration.apps.distinct()) {
+                    if (packageName == applicationContext.packageName) continue
                     try {
                         builder.addAllowedApplication(packageName)
                         added.add(packageName)
@@ -149,18 +150,10 @@ class ByeDpiVpnService : VpnService() {
                     }
                 }
 
-                // No selection means ByeDPI processes every app. Our own package is
-                // excluded so the UI and the local proxy do not loop through the VPN.
-                if (added.isEmpty()) {
-                    try {
-                        builder.addDisallowedApplication(applicationContext.packageName)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Не удалось исключить пакет приложения из VPN", e)
-                    }
-                }
+                require(added.isNotEmpty()) { getString(R.string.app_filter_need_selection) }
             }
 
-            "disable" -> {
+            else -> {
                 builder.addDisallowedApplication(applicationContext.packageName)
             }
         }

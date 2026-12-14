@@ -77,7 +77,7 @@ object ThemeFx {
             if (t >= 1f) 1f else floor((t * n).toDouble()).toFloat() / n
     }
 
-    private fun enabled(ctx: Context): Boolean =
+    fun enabled(ctx: Context): Boolean =
         ctx.getPreferences().getBoolean(KEY_ANIMATIONS, true) &&
             Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 

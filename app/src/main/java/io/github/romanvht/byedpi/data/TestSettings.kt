@@ -12,4 +12,5 @@ data class TestSettings(
     /** Whitelisted apps that must be checked through each candidate strategy. */
     val appPackages: List<String> = emptyList(),
     val tiktok: Boolean = false,
+    val quick: Boolean = false,
 )

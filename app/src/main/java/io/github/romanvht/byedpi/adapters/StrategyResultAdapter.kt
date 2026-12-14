@@ -1,6 +1,7 @@
 package io.github.romanvht.byedpi.adapters
 
 import android.annotation.SuppressLint
+import io.github.romanvht.byedpi.utility.getPreferences
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.LayoutInflater
@@ -26,6 +27,7 @@ class StrategyResultAdapter(
     private val onApply: (String) -> Unit
 ) : RecyclerView.Adapter<StrategyResultAdapter.StrategyViewHolder>() {
 
+    private val style = context.getPreferences().getString("app_theme", "")
     private var isTesting = false
     private val strategies = mutableListOf<StrategyResult>()
 
@@ -67,7 +69,13 @@ class StrategyResultAdapter(
     override fun onBindViewHolder(holder: StrategyViewHolder, position: Int) {
         val strategy = strategies[position]
 
-        holder.commandTextView.text = strategy.command
+        val prefix = when (style) {
+            "pixel" -> "#${position + 1}  "
+            "metro", "bricks" -> "${'A' + position % 26}  "
+            "sigma" -> listOf("СИГМА", "БЕТА", "ОМЕГА").getOrElse(position) { "NPC" } + "  "
+            else -> ""
+        }
+        holder.commandTextView.text = prefix + strategy.command
         bindScore(holder, strategy)
 
         if (strategy.totalRequests > 0) {
@@ -82,7 +90,7 @@ class StrategyResultAdapter(
             } else {
                 holder.progressBar.isIndeterminate = false
                 holder.progressBar.max = strategy.totalRequests
-                holder.progressBar.progress = strategy.successCount
+                holder.progressBar.progress = strategy.successfulSites
                 holder.progressTextView.text = progressText(strategy)
             }
         } else {
@@ -120,9 +128,11 @@ class StrategyResultAdapter(
         }
 
         holder.scoreTextView.isVisible = true
-        val percent = strategy.weightedPercentage
+        val percent = strategy.verifiedPercentage
         holder.scoreTextView.text = when {
             isTesting && !strategy.isCompleted && strategy.siteResults.isEmpty() -> "…"
+            strategy.confirmed -> "✓ $percent%"
+            style == "metro" || style == "gauge" -> "${strategy.successfulSites}/${strategy.totalRequests}"
             else -> "$percent%"
         }
 
@@ -166,7 +176,7 @@ class StrategyResultAdapter(
                 } else {
                     holder.progressBar.isIndeterminate = false
                     holder.progressBar.max = strategy.totalRequests
-                    holder.progressBar.progress = strategy.successCount
+                    holder.progressBar.progress = strategy.successfulSites
                     holder.progressTextView.text = progressText(strategy)
                 }
             }
@@ -205,7 +215,7 @@ class StrategyResultAdapter(
         strategies.clear()
 
         val sorted = newStrategies.sortedWith(compareByDescending<StrategyResult> { it.isCompleted }
-            .then(StrategyResult.qualityOrder.reversed()))
+            .then(java.util.Collections.reverseOrder(StrategyResult.qualityOrder)))
 
         strategies.addAll(sorted)
         notifyDataSetChanged()

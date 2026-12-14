@@ -17,7 +17,79 @@ import java.io.File
 
 object SettingsUtils {
     private const val TAG = "SettingsUtils"
-    private val separatePreferenceKeys = setOf("byedpi_command_history", "selected_apps")
+    private const val LIMIT = 2 * 1024 * 1024
+    private val flags = setOf(
+        "auto_connect", "autostart", "auto_strategy_enable", "ipv6_enable", "prefer_native_interface",
+        CheckTargets.QUICK, ThemeFx.KEY_ANIMATIONS, "byedpi_enable_cmd_settings", "byedpi_proxytest_usercommands",
+        "byedpi_desync_http", "byedpi_desync_https", "byedpi_desync_udp", "byedpi_no_domain",
+        "byedpi_domain_mixed_case", "byedpi_host_mixed_case", "byedpi_host_remove_spaces",
+        "byedpi_drop_sack", "byedpi_split_at_host", "byedpi_tcp_fast_open", "byedpi_tlsrec_at_sni",
+        "byedpi_tlsrec_enabled"
+    )
+    private val strings = setOf(
+        "app_theme", "language", "applist_type", "byedpi_mode", "dns_ip", "byedpi_cmd_args",
+        "auto_strategy_interval", "byedpi_proxy_ip", "byedpi_proxy_port", "byedpi_max_connections",
+        "byedpi_buffer_size", "byedpi_default_ttl", "byedpi_desync_method", "byedpi_split_position",
+        "byedpi_fake_ttl", "byedpi_fake_sni", "byedpi_fake_offset", "byedpi_hosts_mode",
+        "byedpi_hosts_blacklist", "byedpi_hosts_whitelist", "byedpi_oob_data", "byedpi_tlsrec_position",
+        "byedpi_udp_fake_count", "byedpi_proxytest_sni", "byedpi_proxytest_commands",
+        "byedpi_proxytest_delay", "byedpi_proxytest_requests", "byedpi_proxytest_limit",
+        "byedpi_proxytest_timeout", CheckTargets.SITES, CheckTargets.PACKAGES
+    )
+    private val portable = flags + strings
+
+    private fun java.io.InputStream.readLimited(): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            require(bytes.size() + count <= LIMIT)
+            bytes.write(buffer, 0, count)
+        }
+        return bytes.toString("UTF-8")
+    }
+
+    internal fun validate(settings: AppSettings): AppSettings {
+        require(settings.schema in 0..1)
+        require(settings.app in setOf(BuildConfig.APPLICATION_ID, "io.github.romanvht.byedpi.preview.tiktok2"))
+        settings.apps?.forEach { require(it.length in 1..255 && it.matches(Regex("[a-zA-Z0-9_.]+"))) }
+        settings.history?.forEach { require(it.text.isNotBlank() && it.text.length <= 16384) }
+        settings.domainLists?.forEach {
+            require(it.id.isNotBlank() && it.name.isNotBlank())
+            it.domains.forEach { domain -> require(domain.isNotBlank() && domain.length <= 2048) }
+        }
+        val values = settings.settings ?: return settings
+        for ((key, value) in values) {
+            if (key !in portable) {
+                require(settings.schema == 0) // Ignore obsolete, device-local keys in legacy files.
+                continue
+            }
+            if (key in flags) {
+                require(value is Boolean)
+                continue
+            }
+            require(value is String)
+            when (key) {
+                "byedpi_mode" -> require(value in setOf("proxy", "vpn"))
+                "applist_type", "byedpi_hosts_mode" -> require(value in setOf("disable", "blacklist", "whitelist"))
+                "byedpi_desync_method" -> io.github.romanvht.byedpi.data.UISettings.DesyncMethod.fromName(value)
+                "byedpi_proxy_ip" -> require(value == "127.0.0.1" || value == "::1")
+                "byedpi_proxy_port" -> require(value.toInt() in 1..65535)
+                "byedpi_proxytest_requests" -> require(value.toInt() in 1..20)
+                "byedpi_proxytest_limit" -> require(value.toInt() in 1..50)
+                "byedpi_proxytest_timeout" -> require(value.toInt() in 1..15)
+                "byedpi_proxytest_delay" -> require(value.toInt() in 0..10)
+                "auto_strategy_interval" -> require(value.toInt() in 15..3600)
+                "app_theme" -> require(themeByName(value) != null)
+                "language" -> require(value == "system" || localeByName(value) != null)
+                "dns_ip" -> require(value.isBlank() || checkNotLocalIp(value))
+            }
+        }
+        CheckTargets.parse(values[CheckTargets.SITES] as? String ?: "",
+            (values[CheckTargets.PACKAGES] as? String).orEmpty().lines())
+        return settings.copy(settings = values.filterKeys { it in portable })
+    }
 
     enum class Section {
         SETTINGS,
@@ -94,7 +166,7 @@ object SettingsUtils {
     fun readSettings(context: Context, uri: Uri): AppSettings? {
         return try {
             val json = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                inputStream.bufferedReader().readText()
+                inputStream.readLimited()
             } ?: return null
 
             parseSettings(context, json)
@@ -106,7 +178,7 @@ object SettingsUtils {
 
     fun readSettings(context: Context, file: File): AppSettings? {
         return try {
-            parseSettings(context, file.readText())
+            parseSettings(context, file.inputStream().use { it.readLimited() })
         } catch (e: Exception) {
             importFailed(context, e)
             null
@@ -130,7 +202,7 @@ object SettingsUtils {
                 null
             },
             settings = if (Section.SETTINGS in sections) {
-                prefs.all.filterKeys { it !in separatePreferenceKeys }
+                prefs.all.filterKeys { it in portable }
             } else {
                 null
             }
@@ -140,7 +212,7 @@ object SettingsUtils {
 
     private fun parseSettings(context: Context, json: String): AppSettings? {
         val settings = Gson().fromJson(json, AppSettings::class.java)
-        if (settings?.app == BuildConfig.APPLICATION_ID) return settings
+        if (settings != null) return validate(settings)
 
         Toast.makeText(context, R.string.import_failed, Toast.LENGTH_LONG).show()
         return null
@@ -174,69 +246,42 @@ object SettingsUtils {
         try {
             val prefs = context.getPreferences()
 
-            if (Section.SETTINGS in sections && import.settings != null) {
-                prefs.edit(commit = true) {
-                    prefs.all.keys
-                        .filter { it !in separatePreferenceKeys }
-                        .forEach { remove(it) }
-
-                    import.settings
-                        .filterKeys { it !in separatePreferenceKeys }
-                        .forEach { (key, value) ->
-                            when (value) {
-                                is Int -> putInt(key, value)
-                                is Boolean -> putBoolean(key, value)
-                                is String -> putString(key, value)
-                                is Float -> putFloat(key, value)
-                                is Long -> putLong(key, value)
-                                is Double -> {
-                                    when (value) {
-                                        value.toInt().toDouble() -> {
-                                            putInt(key, value.toInt())
-                                        }
-                                        value.toLong().toDouble() -> {
-                                            putLong(key, value.toLong())
-                                        }
-                                        else -> {
-                                            putFloat(key, value.toFloat())
-                                        }
-                                    }
-                                }
-                                is Collection<*> -> {
-                                    if (value.all { it is String }) {
-                                        @Suppress("UNCHECKED_CAST")
-                                        putStringSet(key, (value as Collection<String>).toSet())
-                                    }
-                                }
-                            }
-                        }
-                }
-            }
-
-            if (Section.APPS in sections && import.apps != null) {
-                prefs.edit(commit = true) { putStringSet("selected_apps", import.apps.toSet()) }
-            }
-
-            if (Section.HISTORY in sections && import.history != null) {
-                HistoryUtils(context).saveHistory(import.history)
-            }
-
-            if (Section.DOMAIN_LISTS in sections && import.domainLists != null) {
-                val normalized = import.domainLists.map {
-                    if (it.isBuiltIn) {
-                        it.copy(
-                            isModified = it.isModified,
-                            isDeleted = it.isDeleted
-                        )
-                    } else {
-                        it.copy(
-                            isModified = false,
-                            isDeleted = false
-                        )
+            val checked = validate(import)
+            val editor = prefs.edit()
+            val before = prefs.all
+            val oldLists = DomainListUtils.getAllLists(context)
+            val replaceLists = Section.DOMAIN_LISTS in sections && checked.domainLists != null
+            if (Section.SETTINGS in sections && checked.settings != null) {
+                portable.forEach { editor.remove(it) }
+                checked.settings.forEach { (key, value) ->
+                    when (value) {
+                        is Boolean -> editor.putBoolean(key, value)
+                        is String -> editor.putString(key, value)
                     }
                 }
-
-                DomainListUtils.saveLists(context, normalized)
+            }
+            if (Section.APPS in sections && checked.apps != null) {
+                editor.putStringSet("selected_apps", checked.apps.toSet() - context.packageName)
+            }
+            if (Section.HISTORY in sections && checked.history != null) {
+                editor.putString("byedpi_command_history", Gson().toJson(checked.history))
+            }
+            try {
+                if (replaceLists) DomainListUtils.saveLists(context, checked.domainLists!!)
+                check(editor.commit())
+            } catch (error: Exception) {
+                if (replaceLists) DomainListUtils.saveLists(context, oldLists)
+                prefs.edit(commit = true) {
+                    (portable + "selected_apps" + "byedpi_command_history").forEach { key ->
+                        when (val old = before[key]) {
+                            is Boolean -> putBoolean(key, old)
+                            is String -> putString(key, old)
+                            is Set<*> -> putStringSet(key, old.filterIsInstance<String>().toSet())
+                            else -> remove(key)
+                        }
+                    }
+                }
+                throw error
             }
 
             if (Section.SETTINGS in sections) {

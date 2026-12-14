@@ -72,7 +72,13 @@ class AppFilterActivity : BaseActivity() {
         emptyView = findViewById(R.id.empty_view)
         recyclerView = findViewById(R.id.apps_recycler_view)
 
-        recyclerView.layoutManager = LinearLayoutManager(this)
+        val columns = when (getPreferences().getString("app_theme", "")) {
+            "bricks", "flow" -> 2
+            "gauge", "tuner", "pixel" -> if (resources.configuration.screenWidthDp >= 360) 3 else 2
+            else -> 1
+        }
+        recyclerView.layoutManager = if (columns == 1) LinearLayoutManager(this)
+            else androidx.recyclerview.widget.GridLayoutManager(this, columns)
 
         setupModeSelector()
         setupSearch()

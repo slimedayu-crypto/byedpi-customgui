@@ -3,9 +3,7 @@ package io.github.romanvht.byedpi.utility
 /**
  * Known per-app endpoints that are used for deep checks.
  *
- * A deep check loads a real page/API of the app through the ByeDPI proxy and looks
- * for content markers, so it verifies that menus, feeds and other data actually work
- * instead of checking a generic 204 response.
+ * A marker verifies the web response only. It cannot validate in-app feeds or VPN routing.
  */
 data class AppEndpoint(
     val url: String,
@@ -75,6 +73,7 @@ object AppCheckProfiles {
         // Other popular services
         "com.openai.chatgpt" to https("chatgpt.com", "/", "chatgpt"),
         "com.anthropic.claude" to https("claude.ai", "/", "claude"),
+        "ru.dublgis.dgismobile" to https("2gis.ru", "/", "2gis", "2гис"),
         "com.github.android" to https("github.com", "/", "github"),
         "com.dropbox.android" to https("www.dropbox.com", "/", "dropbox"),
         "com.microsoft.teams" to https("teams.microsoft.com", "/", "teams"),
@@ -86,6 +85,8 @@ object AppCheckProfiles {
     )
 
     val tiktokPackages: Set<String> = profiles.filterValues { it.url.startsWith("https://www.tiktok.com/") }.keys
+
+    val supportedPackages: Set<String> get() = profiles.keys
 
     fun endpointFor(packageName: String): AppEndpoint? = profiles[packageName]
 }

@@ -168,12 +168,7 @@ class MainActivity : BaseActivity() {
             addAction(FAILED_BROADCAST)
         }
 
-        @SuppressLint("UnspecifiedRegisterReceiverFlag")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, intentFilter, RECEIVER_EXPORTED)
-        } else {
-            registerReceiver(receiver, intentFilter)
-        }
+        ContextCompat.registerReceiver(this, receiver, intentFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         binding.statusButtonCard.setOnClickListener {
             binding.statusButtonCard.isClickable = false
@@ -189,6 +184,9 @@ class MainActivity : BaseActivity() {
             }, 1000)
         }
 
+        binding.scene.setOnClickListener {
+            if (binding.statusButtonCard.isClickable) binding.statusButtonCard.performClick()
+        }
         binding.strategyButton.setOnClickListener {
             showStrategyPicker()
         }
@@ -361,8 +359,13 @@ class MainActivity : BaseActivity() {
         val foreground = resolveThemeColor(
             if (running) R.attr.appOnActiveColor else com.google.android.material.R.attr.colorOnPrimary
         )
-        binding.connectionMode.text = if (currentMode == Mode.VPN) "VPN" else "Proxy"
+        val (host, port) = getPreferences().getProxyIpAndPort()
+        val address = if (host.contains(':')) "[$host]:$port" else "$host:$port"
+        val network = AutoTuneUtils.networkLabel(this)
+        binding.connectionMode.text = if (currentMode == Mode.VPN) "VPN · $network · $address"
+            else "SOCKS5 · $address · укажите в настройках приложения"
         binding.statusText.setText(if (running) R.string.connection_active else R.string.connection_inactive)
+        binding.scene.update(running, address)?.let { binding.statusText.text = it }
         binding.statusButtonCard.setCardBackgroundColor(background)
         binding.statusButtonIcon.imageTintList = ColorStateList.valueOf(foreground)
         binding.statusButtonLabel.setTextColor(foreground)

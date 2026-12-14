@@ -40,6 +40,8 @@
   let themeGroup = 'styles';
   let appsDraft = null;
   let appsQuery = '';
+  const pageSize = 60;
+  let shownApps = pageSize;
   let tuneState = null;
   let editorDraft = null;
   let sheetTrigger = null;
@@ -48,12 +50,10 @@
   const esc = (v) => String(v == null ? '' : v)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const bridge = () => (window.Native && window.Native.state ? window.Native : null);
-  const call = (name, ...args) => {
-    const n = bridge();
-    if (!n || !n[name]) return null;
-    try { return n[name](...args); } catch (e) { console.error(e); return null; }
-  };
+  const bridge = () => window.Native && typeof window.Native.postMessage === 'function';
+  function call(name, ...args) {
+    if (bridge()) window.Native.postMessage(JSON.stringify([name, ...args]));
+  }
   const bool = (v) => v === true || v === 'true';
 
   function demoState() {
@@ -169,6 +169,27 @@
     $('homeSub').textContent = running ? 'Соединение активно' : mode + ' готов к запуску';
     $('powerBtn').classList.toggle('on', running);
     $('powerLabel').textContent = running ? 'Отключить' : 'Подключить';
+    const scene = Scenes.has(state.theme);
+    document.body.classList.toggle('has-scene', scene);
+    const power = $('powerBtn');
+    power.setAttribute('aria-label', $('powerLabel').textContent);
+    if (scene) {
+      power.dataset.scene = state.theme;
+      const title = Scenes.titles[state.theme];
+      if (title) $('homeTitle').textContent = title[Number(running)];
+      const html = Scenes.hero(state.theme, running, {
+        ...state, proxy: esc(state.proxy), network: esc(state.network || 'Сеть')
+      });
+      if ($('scene').markup !== html) {
+        $('scene').innerHTML = html;
+        $('scene').markup = html;
+      }
+    } else {
+      delete power.dataset.scene;
+      $('scene').replaceChildren();
+      $('scene').markup = '';
+    }
+    if (mode === 'Proxy') $('homeSub').textContent = 'SOCKS5 · укажите адрес в настройках приложения';
     $('homeStrategyName').textContent = state.strategyName || (state.strategyCmd ? 'Текущая команда' : 'Выбрать стратегию');
     $('homeStrategyCmd').textContent = state.strategyCmd || '';
     $('chipProxy').textContent = state.proxy || '—';
@@ -248,13 +269,15 @@
     const best = (state.best && state.best.total > 0) ? state.best : null;
     if (best) {
       $('bestScore').innerHTML = `${best.score}<i>/${best.total}</i>`;
-      $('bestSub').textContent = `Ответили ${best.score}/${best.total} · HTTP 2xx: ${best.successfulSites}`;
+      $('bestSub').textContent = `HTTP 2xx · ${best.score}/${best.total} · ответили ${best.reachable ?? best.score}`;
     } else {
       $('bestScore').innerHTML = '—<i>/—</i>';
       $('bestSub').textContent = 'проверка ещё не запускалась';
     }
 
-    const markup = items.length ? items.map(s => {
+    $('checkTargets').textContent = (state.targets || 'Цели проверки') + '  ›';
+    $('checkTargets').disabled = !!(tuneState && tuneState.running);
+    const markup = items.length ? items.map((s, index) => {
       const active = isCurrent(s.cmd);
       const tested = !!s.tested;
       const done = Number(s.done || 0);
@@ -264,7 +287,9 @@
       const tone = !tested ? 'none' : pct >= 90 ? 'good' : pct >= 50 ? 'mid' : 'bad';
       return `
       <button class="strategy-row ${active ? 'active' : ''}"
-              data-action="apply-row" data-cmd="${esc(s.cmd)}" aria-pressed="${active}">
+              data-action="apply-row" data-cmd="${esc(s.cmd)}" aria-pressed="${active}" style="--p:${pct}">
+        <span class="rank">${Scenes.rank(state.theme, index)}</span>
+        <span class="verdict ${Scenes.verdictTone(state.theme, pct)}">${Scenes.verdict(state.theme, pct, tested)}</span>
         <span class="grow">
           ${s.name ? `<span class="strategy-name">${esc(s.name)}</span>` : ''}
           <span class="strategy-cmd mono">${esc(s.cmd)}</span>
@@ -307,12 +332,15 @@
 
     const installed = loadApps();
     const query = appsQuery.trim().toLowerCase();
-    if (renderedQuery !== query) {
-      renderedQuery = query;
-      renderAppRows(installed, query);
+    const key = JSON.stringify([query, mode, shownApps, ...packages]);
+    if (renderedQuery !== key) {
+      renderedQuery = key;
+      const sorted = installed.slice().sort((a, b) => Number(packages.has(b.pkg)) - Number(packages.has(a.pkg)));
+      renderAppRows(sorted, query);
     }
     appRows.forEach((row, pkg) => {
       const selected = packages.has(pkg);
+      row.querySelector('.tag').textContent = Scenes.appTag(state.theme, selected);
       if (row.getAttribute('aria-pressed') === String(selected)) return;
       row.classList.toggle('selected', selected);
       row.setAttribute('aria-pressed', String(selected));
@@ -335,16 +363,24 @@
       !query || app.label.toLowerCase().includes(query) || app.pkg.toLowerCase().includes(query));
     if (appObserver) appObserver.disconnect();
     visibleIcons.clear();
-    list.innerHTML = apps.map(app => `
+    list.innerHTML = apps.slice(0, shownApps).map(app => `
       <button class="row-card app" data-action="app" data-pkg="${esc(app.pkg)}" aria-pressed="false">
         <img class="app-icon" alt="" src="${icons.get(app.pkg) || PIXEL}">
         <span class="grow">
           <span class="title">${esc(app.label)}</span>
-          <span class="sub mono">${esc(app.pkg)}</span>
+          <span class="sub mono">${esc(app.pkg)}</span><span class="tag"></span>
         </span>
         <span class="check" aria-hidden="true"></span>
       </button>`).join('') || `<p class="empty">${appsLoading ? 'Загружаем приложения…'
         : query ? 'Приложения не найдены' : 'Список приложений пуст'}</p>`;
+    if (apps.length > shownApps) {
+      const more = document.createElement('button');
+      more.className = 'btn ghost';
+      more.style.gridColumn = '1 / -1';
+      more.textContent = 'Показать ещё · ' + (apps.length - shownApps);
+      more.onclick = () => { shownApps += pageSize; renderApps(); };
+      list.appendChild(more);
+    }
     appRows = new Map(Array.from(list.querySelectorAll('[data-pkg]'), row => [row.dataset.pkg, row]));
     appRows.forEach((row, pkg) => {
       if (appObserver && !icons.has(pkg)) appObserver.observe(row);
@@ -380,7 +416,7 @@
         const viewport = $('main').getBoundingClientRect();
         for (const [pkg, row] of appRows) {
           const bounds = row.getBoundingClientRect();
-          if (!icons.has(pkg) && bounds.bottom >= viewport.top && bounds.top <= viewport.bottom) packages.push(pkg);
+          if (row.querySelector('img').src === PIXEL && !icons.has(pkg) && bounds.bottom >= viewport.top && bounds.top <= viewport.bottom) packages.push(pkg);
           if (packages.length === 8) break;
         }
       }
@@ -451,12 +487,14 @@
       })
       .sort((a, b) => b.pct - a.pct || b.score - a.score)[0];
 
-    if (running && live) {
+    if (!running && (t.failed || t.interrupted)) {
+      $('bestSub').textContent = t.failed ? 'Проверьте сеть и настройки прокси' : 'Проверка прервана';
+    } else if (running && live) {
       $('bestScore').innerHTML = `${live.score}<i>/${live.done}</i>`;
-      $('bestSub').textContent = Math.round(live.pct) + '% ответили · идёт проверка';
+      $('bestSub').textContent = Math.round(live.pct) + '% HTTP 2xx · идёт проверка';
     } else if (t.bestTotal) {
       $('bestScore').innerHTML = `${t.bestScore}<i>/${t.bestTotal}</i>`;
-      $('bestSub').textContent = `Ответили ${t.bestScore}/${t.bestTotal} · HTTP 2xx: ${t.bestSuccessfulSites}`;
+      $('bestSub').textContent = `HTTP 2xx · ${t.bestScore}/${t.bestTotal} · ответили ${t.bestReachable}`;
     } else if (running) {
       $('bestSub').textContent = 'идёт проверка · проверено стратегий: ' + checked;
     }
@@ -498,6 +536,7 @@
         <div class="set-label">DNS</div>
         <div class="chips">${dnsChips}</div>
       </div>
+      ${rowLink('settings', 'SOCKS5 · ' + state.proxy, 'Адрес и порт для приложений с поддержкой прокси')}
       ${rowLink('speed', 'Сравнить скорость', 'Напрямую и через ByeByeDPI')}
       ${rowSwitch('ipv6', 'IPv6', 'Использовать IPv6-адреса', bool(state.ipv6))}
       <div class="cat">АВТОМАТИЗАЦИЯ</div>
@@ -590,8 +629,7 @@
   }
 
   function refresh() {
-    const raw = call('state');
-    if (raw) applyState(raw);
+    call('state');
   }
 
   /* ---------- sheets ---------- */
@@ -734,6 +772,7 @@
       if (!cmd) return;
       if (action === 'strategy') closeSheet();
       if (normCmd(cmd) !== normCmd(state.strategyCmd)) {
+        if (tuneState && tuneState.running) return call('toast', 'Дождитесь окончания проверки');
         call('applyStrategy', cmd);
         call('toast', 'Стратегия применена');
       }
@@ -748,8 +787,7 @@
       closeSheet(); return;
     }
     if (action === 'start-tune') {
-      switchTab('tune');
-      call('startTune');
+      switchTab('strategies');
       setTimeout(refresh, 700);
       return;
     }
@@ -757,7 +795,7 @@
       const screen = act.dataset.screen;
       closeSheet();
       if (screen === 'apps') { switchTab('apps'); return; }
-      if (screen === 'test') { switchTab('tune'); return; }
+      if (screen === 'test') { switchTab('strategies'); return; }
       if (screen === 'editor') { switchTab('editor'); return; }
       if (screen === 'appearance') { openThemeSheet(); return; }
       call('open', screen); return;
@@ -853,6 +891,7 @@
   }));
 
   $('appsSearch').addEventListener('input', (e) => {
+    shownApps = pageSize;
     appsQuery = e.target.value || '';
     renderApps();
   });
@@ -899,10 +938,7 @@
     $('cmdInput').value = editorDraft;
   });
   $('cmdPaste').addEventListener('click', () => {
-    const text = call('clipboard') || '';
-    if (!text) { call('toast', 'Буфер обмена пуст'); return; }
-    editorDraft = text;
-    $('cmdInput').value = editorDraft;
+    call('clipboard');
   });
 
   $('settingsSearch').addEventListener('input', applySettingsSearch);
@@ -910,19 +946,23 @@
   /* ---------- boot ---------- */
 
   function boot() {
-    const native = bridge();
-    const raw = native ? call('state') : demoState();
-    if (!raw) return;
-    if (!native) appsLoading = false;
-    applyState(raw, true);
-    window.UI.ready = Boolean(state && state.theme);
+    if (!bridge()) {
+      appsLoading = false;
+      applyState(demoState(), true);
+    }
+    window.UI.ready = true;
   }
 
   let tuneQueued = false;
   let wasTuning = false;
 
   window.UI = {
-    refresh: (s) => applyState(s),
+    refresh: (s) => applyState(s, !state),
+    paste: text => {
+      if (!text) return call('toast', 'Буфер обмена пуст');
+      editorDraft = text;
+      $('cmdInput').value = text;
+    },
     tune: (raw) => {
       try { tuneState = typeof raw === 'string' ? JSON.parse(raw) : raw; }
       catch (e) { console.error(e); return; }
@@ -952,6 +992,7 @@
       Object.entries(JSON.parse(raw)).forEach(([pkg, src]) => {
         const icon = src || PIXEL;
         icons.set(pkg, icon);
+        if (icons.size > 128) icons.delete(icons.keys().next().value);
         visibleIcons.delete(pkg);
         const row = appRows.get(pkg);
         if (row) {

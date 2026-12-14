@@ -20,13 +20,6 @@ import androidx.fragment.app.Fragment
 
 object PermissionUtils {
     private const val TAG = "PermissionUtils"
-    private const val STORAGE_PERMISSION_REQUEST = 1001
-
-    private val legacyStoragePermissions = arrayOf(
-        Manifest.permission.READ_EXTERNAL_STORAGE,
-        Manifest.permission.WRITE_EXTERNAL_STORAGE
-    )
-
     fun isBatteryOptimizationDisabled(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -74,56 +67,6 @@ object PermissionUtils {
             } catch (fallbackException: Exception) {
                 Log.e(TAG, "Failed to open battery optimization settings", fallbackException)
             }
-        }
-    }
-
-    fun hasStorageAccess(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return Environment.isExternalStorageManager()
-        }
-
-        for (permission in legacyStoragePermissions) {
-            val result = ContextCompat.checkSelfPermission(context, permission)
-            if (result != PackageManager.PERMISSION_GRANTED) return false
-        }
-
-        return true
-    }
-
-    @RequiresApi(Build.VERSION_CODES.R)
-    fun storageAccessIntent(context: Context): Intent {
-        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-        intent.data = "package:${context.packageName}".toUri()
-        return intent
-    }
-
-    @RequiresApi(Build.VERSION_CODES.R)
-    fun storageAccessFallbackIntent(): Intent {
-        return Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-    }
-
-    fun getLegacyStoragePermissions(): Array<String> {
-        return legacyStoragePermissions.copyOf()
-    }
-
-    fun requestStorageAccess(fragment: Fragment) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                fragment.startActivity(storageAccessIntent(fragment.requireContext()))
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to request storage access", e)
-                try {
-                    fragment.startActivity(storageAccessFallbackIntent())
-                } catch (fallbackException: Exception) {
-                    Log.e(TAG, "Failed to open storage settings", fallbackException)
-                }
-            }
-        } else {
-            ActivityCompat.requestPermissions(
-                fragment.requireActivity(),
-                getLegacyStoragePermissions(),
-                STORAGE_PERMISSION_REQUEST
-            )
         }
     }
 }

@@ -265,9 +265,7 @@ internal class NativeEngine(
 
     private fun validateEndpoint(host: String, port: Int) {
         require(port in 1..65535) { "Invalid proxy port" }
-        val address = host.removeSurrounding("[", "]")
-        requireNotNull(Os.inet_pton(OsConstants.AF_INET, address)
-            ?: Os.inet_pton(OsConstants.AF_INET6, address)) { "Invalid proxy address" }
+        require(host == "127.0.0.1" || host == "::1") { "Only loopback SOCKS endpoints are supported" }
     }
 
     fun abort() {

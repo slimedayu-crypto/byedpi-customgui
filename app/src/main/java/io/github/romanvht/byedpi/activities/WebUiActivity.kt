@@ -17,7 +17,15 @@ import android.os.Bundle
 import android.util.Base64
 import android.util.Log
 import android.view.ViewGroup
-import android.webkit.JavascriptInterface
+import io.github.romanvht.byedpi.ui.chooseTargets
+import io.github.romanvht.byedpi.ui.confirmTikTokTest
+import io.github.romanvht.byedpi.ui.summary
+import io.github.romanvht.byedpi.utility.CheckTargets
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import io.github.romanvht.byedpi.services.HealthMonitor
+import io.github.romanvht.byedpi.utility.getProxyIpAndPort
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -134,6 +142,18 @@ class WebUiActivity : AppCompatActivity() {
             return
         }
         webView = view
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            openNativeInterface()
+            return
+        }
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        val bridge = Bridge()
+        WebViewCompat.addWebMessageListener(view, "Native", setOf(ORIGIN)) { source, message, origin, mainFrame, _ ->
+            if (source === webView && mainFrame && origin.toString().trimEnd('/') == ORIGIN && source.url == HOME_URL) {
+                message.data?.let { bridge.receive(it) }
+            }
+        }
         view.apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -143,9 +163,12 @@ class WebUiActivity : AppCompatActivity() {
             settings.javaScriptEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
-            addJavascriptInterface(Bridge(), "Native")
+            settings.blockNetworkLoads = true
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? =
+                    loader.shouldInterceptRequest(request.url)
+                        ?: android.webkit.WebResourceResponse("text/plain", "UTF-8", null)
+
                 override fun onPageFinished(view: WebView, url: String?) {
                     if (view !== webView || url != HOME_URL) return
                     view.evaluateJavascript("Boolean(window.UI && UI.ready)") { result ->
@@ -233,12 +256,8 @@ class WebUiActivity : AppCompatActivity() {
             addAction(STOPPED_BROADCAST)
             addAction(FAILED_BROADCAST)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(receiver, filter)
-        }
-
+        androidx.core.content.ContextCompat.registerReceiver(this, receiver, filter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -406,14 +425,15 @@ class WebUiActivity : AppCompatActivity() {
             put("running", running)
             put("mode", mode.name.lowercase())
             put("runMode", runMode.name.lowercase())
-            put("proxy", prefs.getStringNotNull("byedpi_proxy_ip", "127.0.0.1") + ":" +
-                prefs.getStringNotNull("byedpi_proxy_port", "1080"))
+            val (host, port) = prefs.getProxyIpAndPort()
+            put("proxy", if (host.contains(':')) "[$host]:$port" else "$host:$port")
+            put("targets", CheckTargets.read(this@WebUiActivity).summary())
             put("network", networkLabel)
             put("strategyCmd", cmd)
             put("command", cmd)
             put("strategyName", matched?.name.orEmpty())
             put("cmdEnabled", prefs.getBoolean("byedpi_enable_cmd_settings", true))
-            put("animations", prefs.getBoolean(ThemeFx.KEY_ANIMATIONS, true))
+            put("animations", ThemeFx.enabled(this@WebUiActivity))
             put("dnsIp", prefs.getStringNotNull("dns_ip", "1.1.1.1"))
             put("ipv6", prefs.getBoolean("ipv6_enable", false))
             put("autoStrategy", prefs.getBoolean("auto_strategy_enable", false))
@@ -425,9 +445,9 @@ class WebUiActivity : AppCompatActivity() {
             put("selectedApps", JSONArray(selectedApps))
             put("version", BuildConfig.VERSION_NAME)
             put("strategies", JSONArray().apply {
-                allCommands.take(48).forEach { pair ->
+                allCommands.forEach { pair ->
                     val r = resultByCmd[normCmd(pair.first)]
-                    val score = r?.successCount ?: 0
+                    val score = r?.successfulSites ?: 0
                     val total = r?.totalRequests ?: 0
                     val done = when {
                         r == null -> 0
@@ -449,10 +469,10 @@ class WebUiActivity : AppCompatActivity() {
             })
             put("best", JSONObject().apply {
                 put("cmd", bestResult?.command.orEmpty())
-                put("score", bestResult?.successCount ?: 0)
+                put("score", bestResult?.successfulSites ?: 0)
                 put("total", bestResult?.totalRequests ?: 0)
-                put("percent", bestResult?.successPercentage ?: 0)
-                put("successfulSites", bestResult?.successfulSites ?: 0)
+                put("percent", bestResult?.successfulSitePercentage ?: 0)
+                put("reachable", bestResult?.successCount ?: 0)
             })
         }
     }
@@ -501,9 +521,9 @@ class WebUiActivity : AppCompatActivity() {
             put("current", state.currentStrategy)
             put("total", state.strategies.size)
             put("bestCommand", best?.command.orEmpty())
-            put("bestScore", best?.successCount ?: 0)
+            put("bestScore", best?.successfulSites ?: 0)
             put("bestTotal", best?.totalRequests ?: 0)
-            put("bestSuccessfulSites", best?.successfulSites ?: 0)
+            put("bestReachable", best?.successCount ?: 0)
             put("strategies", JSONArray().apply {
                 state.strategies.forEach { result ->
                     val done = when {
@@ -512,10 +532,10 @@ class WebUiActivity : AppCompatActivity() {
                     }
                     put(JSONObject().apply {
                         put("cmd", result.command)
-                        put("success", result.successCount)
+                        put("success", result.successfulSites)
                         put("total", result.totalRequests)
                         put("done", done)
-                        put("percent", if (done > 0) result.successCount * 100 / done else 0)
+                        put("percent", if (done > 0) result.successfulSites * 100 / done else 0)
                         put("completed", result.isCompleted)
                         put("progress", result.currentProgress)
                         put("latency", result.responseLatencyMs)
@@ -546,7 +566,6 @@ class WebUiActivity : AppCompatActivity() {
                     label to pkg
                 }
                 .sortedBy { it.first.lowercase() }
-                .take(400)
                 .toList()
             appLabelCache = list
             list
@@ -555,10 +574,35 @@ class WebUiActivity : AppCompatActivity() {
     }
 
     private inner class Bridge {
-        @JavascriptInterface
-        fun state(): String = buildState().toString()
+        fun receive(raw: String) {
+            if (raw.length > 256 * 1024) return
+            try {
+                val args = JSONArray(raw)
+                val a = args.optString(1)
+                val b = args.optString(2)
+                when (args.getString(0)) {
+                    "state" -> pushState()
+                    "toggle" -> toggle()
+                    "setPref" -> setPref(a, b)
+                    "setTab" -> setTab(a)
+                    "applyStrategy", "setCmd" -> if (a.isNotBlank() && a.length <= 16384) applyStrategy(a.trim())
+                    "clipboard" -> webView?.evaluateJavascript("UI.paste(${JSONObject.quote(clipboard())})", null)
+                    "requestApps" -> requestApps()
+                    "requestIcons" -> requestIcons(a)
+                    "setApps" -> setApps(a, b)
+                    "startTune" -> startTune()
+                    "startTikTokTune" -> startTikTokTune()
+                    "copyTestLog" -> copyTestLog()
+                    "stopTune" -> stopTune()
+                    "open" -> open(a)
+                    "openUrl" -> openUrl(a)
+                    "toast" -> toast(a.take(256))
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "Invalid UI request", error)
+            }
+        }
 
-        @JavascriptInterface
         fun toggle() {
             runOnUiThread {
                 when (appStatus.first) {
@@ -568,7 +612,6 @@ class WebUiActivity : AppCompatActivity() {
             }
         }
 
-        @JavascriptInterface
         fun setPref(key: String, value: String) {
             runOnUiThread {
                 val prefs = getPreferences()
@@ -583,7 +626,11 @@ class WebUiActivity : AppCompatActivity() {
                         }
                         restartIfRunning()
                     }
-                    "ipv6_enable", "auto_strategy_enable", "auto_connect", "autostart",
+                    "auto_strategy_enable" -> {
+                        prefs.edit { putBoolean(key, value.toBoolean()) }
+                        HealthMonitor.refresh(this@WebUiActivity)
+                    }
+                    "ipv6_enable", "auto_connect", "autostart",
                     "byedpi_enable_cmd_settings" ->
                         prefs.edit { putBoolean(key, value.toBoolean()) }
                     "theme_animations" -> prefs.edit { putBoolean(ThemeFx.KEY_ANIMATIONS, value.toBoolean()) }
@@ -597,21 +644,38 @@ class WebUiActivity : AppCompatActivity() {
                             recreate()
                         }
                     }
-                    "byedpi_mode", "dns_ip" -> prefs.edit { putString(key, value) }
+                    "byedpi_mode" -> {
+                        if (value !in setOf("vpn", "proxy") || value == prefs.mode().name.lowercase()) return@runOnUiThread
+                        if (TestService.isRunning) return@runOnUiThread
+                        prefs.edit { putString(key, value) }
+                        if (appStatus.first == AppStatus.Running) {
+                            startService()
+                        }
+                    }
+                    "dns_ip" -> {
+                        if (value.isNotBlank() && !io.github.romanvht.byedpi.utility.checkNotLocalIp(value)) {
+                            toast("Проверьте адрес DNS")
+                            return@runOnUiThread
+                        }
+                        prefs.edit { putString(key, value) }
+                        restartIfRunning()
+                    }
                 }
                 pushState()
             }
         }
 
-        @JavascriptInterface
         fun setTab(tab: String) {
             getPreferences().edit { putString("webui_tab", tab) }
         }
 
-        @JavascriptInterface
         fun applyStrategy(cmd: String) {
             runOnUiThread {
-                getPreferences().edit { putString("byedpi_cmd_args", cmd) }
+                getPreferences().edit {
+                    putBoolean("byedpi_enable_cmd_settings", true)
+                    putString("byedpi_cmd_args", cmd)
+                }
+                historyUtils.addCommand(cmd)
                 if (appStatus.first == AppStatus.Running) {
                     ServiceManager.restart(this@WebUiActivity, getPreferences().mode())
                 }
@@ -619,24 +683,13 @@ class WebUiActivity : AppCompatActivity() {
             }
         }
 
-        @JavascriptInterface
-        fun setCmd(cmd: String) {
-            runOnUiThread {
-                getPreferences().edit { putString("byedpi_cmd_args", cmd.trim()) }
-                restartIfRunning()
-                pushState()
-            }
-        }
-
-        @JavascriptInterface
         fun clipboard(): String {
-            val cm = getSystemService(ClipboardManager::class.java) ?: return ""
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip = cm.primaryClip ?: return ""
             if (clip.itemCount == 0) return ""
             return clip.getItemAt(0).coerceToText(this@WebUiActivity).toString()
         }
 
-        @JavascriptInterface
         fun requestApps() {
             lifecycleScope.launch {
                 val json = withContext(Dispatchers.IO) {
@@ -649,7 +702,6 @@ class WebUiActivity : AppCompatActivity() {
             }
         }
 
-        @JavascriptInterface
         fun requestIcons(packagesJson: String) {
             lifecycleScope.launch {
                 val json = withContext(Dispatchers.IO) {
@@ -665,18 +717,23 @@ class WebUiActivity : AppCompatActivity() {
             }
         }
 
-        @JavascriptInterface
         fun setApps(json: String, mode: String) {
             runOnUiThread {
                 val array = JSONArray(json)
                 val selected = mutableSetOf<String>()
                 for (i in 0 until array.length()) selected.add(array.getString(i))
+                selected.remove(packageName)
                 val filter = when (mode) {
                     "whitelist" -> "whitelist"
                     "blacklist" -> "blacklist"
                     else -> "disable"
                 }
-                if (filter == "whitelist" && selected.isEmpty()) return@runOnUiThread
+                if (filter == "whitelist" && selected.none { pkg ->
+                        runCatching { packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+                    }) {
+                    toast(getString(R.string.app_filter_need_selection))
+                    return@runOnUiThread
+                }
                 val prefs = getPreferences()
                 if (filter != prefs.getString("applist_type", "disable") ||
                     selected != prefs.getStringSet("selected_apps", emptySet()).orEmpty()
@@ -685,38 +742,34 @@ class WebUiActivity : AppCompatActivity() {
                         putStringSet("selected_apps", selected)
                         putString("applist_type", filter)
                     }
-                    restartIfRunning()
+                    if (appStatus.second == Mode.VPN) restartIfRunning()
                 }
                 pushState()
             }
         }
 
-        @JavascriptInterface
         fun startTune() {
             runOnUiThread { if (!TestService.isRunning) TestService.start(this@WebUiActivity) }
         }
 
-        @JavascriptInterface
         fun startTikTokTune() {
-            runOnUiThread { if (!TestService.isRunning) TestService.startTikTok(this@WebUiActivity) }
+            runOnUiThread { if (!TestService.isRunning) confirmTikTokTest() }
         }
 
-        @JavascriptInterface
         fun copyTestLog() {
             runOnUiThread {
                 io.github.romanvht.byedpi.utility.TestLog.copy(this@WebUiActivity, TestService.state.value)
             }
         }
 
-        @JavascriptInterface
         fun stopTune() {
             runOnUiThread { if (TestService.isRunning) TestService.stop() }
         }
 
-        @JavascriptInterface
         fun open(screen: String) {
             runOnUiThread {
                 when (screen) {
+                    "targets" -> chooseTargets { pushState() }
                     "cmd" -> startActivity(Intent(this@WebUiActivity, SettingsActivity::class.java)
                         .putExtra("open_fragment", "cmd"))
                     "ui" -> startActivity(Intent(this@WebUiActivity, SettingsActivity::class.java)
@@ -735,14 +788,12 @@ class WebUiActivity : AppCompatActivity() {
             }
         }
 
-        @JavascriptInterface
         fun openUrl(url: String) {
             runOnUiThread {
                 openExternalUrl(Uri.parse(url))
             }
         }
 
-        @JavascriptInterface
         fun toast(message: String) {
             runOnUiThread { Toast.makeText(this@WebUiActivity, message, Toast.LENGTH_SHORT).show() }
         }
@@ -751,7 +802,8 @@ class WebUiActivity : AppCompatActivity() {
     companion object {
         const val PREF_NATIVE_INTERFACE = "prefer_native_interface"
         private const val TAG = "WebUiActivity"
-        private const val HOME_URL = "file:///android_asset/webui/index.html"
+        private const val ORIGIN = "https://appassets.androidplatform.net"
+        private const val HOME_URL = "$ORIGIN/assets/webui/index.html"
         private val COMMAND_WHITESPACE = Regex("\\s+")
 
         private val LIGHT_UI_THEMES = setOf(

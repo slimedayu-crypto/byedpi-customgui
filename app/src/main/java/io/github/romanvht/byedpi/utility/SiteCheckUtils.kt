@@ -72,6 +72,7 @@ class SiteCheckUtils(
         var lastStatus: Int? = null
         var successfulResponses = 0
         var transportError: String? = null
+        val outcomes = mutableListOf<String>()
         for (attempt in 0 until attempts) {
             coroutineContext.ensureActive()
             if (successfulResponses >= requestsCount) break
@@ -79,6 +80,8 @@ class SiteCheckUtils(
 
             var connection: HttpURLConnection? = null
             var headersReceived = false
+            transportError = null
+            lastStatus = null
             try {
                 connection = url.openConnection(proxy) as HttpURLConnection
                 val timeoutMs = timeout.coerceIn(1L, 60L).toInt() * 1000
@@ -131,17 +134,18 @@ class SiteCheckUtils(
                 }
                 Log.d("SiteChecker", "Could not read $site", e)
             } finally {
+                outcomes.add(transportError ?: lastStatus?.let { "HTTP $it" } ?: "NO_RESPONSE")
                 connection?.disconnect()
             }
         }
         return SiteResult(
             site, minOf(latencies.size, requestsCount), requestsCount, lastStatus,
-            latencies.sorted().getOrNull(latencies.size / 2), successfulResponses, transportError.takeIf { latencies.isEmpty() },
+            latencies.sorted().getOrNull(latencies.size / 2), successfulResponses, transportError, outcomes,
         )
     }
 
     private companion object {
-        const val BODY_SAMPLE_BYTES = 128L * 1024
+        const val BODY_SAMPLE_BYTES = 16L * 1024
         const val USER_AGENT = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     }

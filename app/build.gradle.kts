@@ -17,8 +17,8 @@ android {
         minSdk = 21
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 1820
-        versionName = "1.8.2"
+        versionCode = 1830
+        versionName = "1.8.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -32,15 +32,27 @@ android {
         viewBinding = true
     }
 
+    // Existing locales have partial coverage. Keep reporting untranslated strings.
+    lint { warning += "MissingTranslation" }
+
+    val signingPath = providers.environmentVariable("BYEDPI_KEYSTORE").orNull
+    if (signingPath != null) {
+        signingConfigs.create("stable") {
+            storeFile = file(signingPath)
+            storePassword = providers.environmentVariable("BYEDPI_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("BYEDPI_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("BYEDPI_KEY_PASSWORD").get()
+        }
+    }
     buildTypes {
         release {
+            if (signingPath != null) signingConfig = signingConfigs.getByName("stable")
             buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}\"")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isMinifyEnabled = true
             isShrinkResources = true
         }
         debug {
-            applicationIdSuffix = ".preview.tiktok2"
             buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}-debug\"")
         }
     }
@@ -82,6 +94,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.webkit:webkit:1.12.1")
     //noinspection GradleDependency
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.fragment:fragment-ktx:1.8.9")

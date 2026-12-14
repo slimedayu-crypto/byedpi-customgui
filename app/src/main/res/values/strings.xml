@@ -1,11 +1,11 @@
 <resources>
-    <string name="tiktok_tune_title">Подобрать для TikTok</string>
+    <string name="tiktok_tune_title">Веб-ресурсы TikTok</string>
     <string name="tiktok_strategy_not_found">Рабочий вариант для TikTok не подтверждён. Открой лог проверки.</string>
     <string name="tiktok_strategy_applied">Стратегия TikTok применена. Открой TikTok заново.</string>
     <string name="tiktok_connect_after_test">Подключи VPN и открой TikTok заново.</string>
     <string name="test_log_empty">Запусти проверку, чтобы появился лог.</string>
     <string name="speed_title">Сравнить скорость</string>
-    <string name="speed_explanation">Четыре скачивания с Cloudflare по 5 МБ. Сравниваем результат напрямую и через локальный SOCKS-прокси ByeByeDPI. Подключись к ByeByeDPI перед замером.</string>
+    <string name="speed_explanation">Cloudflare · 4 загрузки по 5 МБ, всего около 20 МБ. Сравниваем прямой доступ и локальный SOCKS5. Скорость VPN-туннеля не измеряется.</string>
     <string name="speed_direct">Напрямую</string>
     <string name="speed_proxy">Через ByeByeDPI</string>
     <string name="speed_start">Начать замер</string>
@@ -140,17 +140,17 @@
     <string name="app_filter_desc_blacklist">ByeDPI не обрабатывает выбранные приложения — они подключаются напрямую.</string>
     <string name="app_filter_desc_whitelist">ByeDPI обрабатывает только выбранные приложения. Остальные подключаются напрямую.</string>
     <string name="app_filter_selected_count">Выбрано: %1$d</string>
-    <string name="app_filter_check_button">Проверить приложения</string>
+    <string name="app_filter_check_button">Проверить веб-ресурсы</string>
     <string name="app_filter_checking">Проверка приложений…</string>
-    <string name="app_filter_check_summary">Работает %1$d из %2$d</string>
+    <string name="app_filter_check_summary">Ответили %1$d из %2$d</string>
     <string name="app_filter_apply">Применить</string>
     <string name="app_filter_applied">Фильтр приложений применён</string>
     <string name="app_filter_apply_hint">Изменения применятся после переподключения</string>
     <string name="app_filter_need_connection">Сначала подключите ByeDPI</string>
     <string name="app_filter_need_selection">Выберите хотя бы одно приложение</string>
     <string name="app_filter_empty">Приложения не найдены</string>
-    <string name="app_filter_whitelist_empty_hint">Ничего не выбрано — ByeDPI обрабатывает все приложения</string>
-    <string name="app_check_ok">Работает</string>
+    <string name="app_filter_whitelist_empty_hint">Выберите хотя бы одно приложение для VPN</string>
+    <string name="app_check_ok">Сайт доступен</string>
     <string name="app_check_partial">Отвечает</string>
     <string name="app_check_fail">Не отвечает</string>
     <string name="app_check_progress">Проверено %1$d из %2$d</string>
@@ -185,13 +185,7 @@
     <string name="summary_test">Тестирование работы подготовленных аргументов командной строки</string>
     <string name="test_start">Начать проверку</string>
     <string name="test_stop">Остановить проверку</string>
-    <string name="test_disclaimer">
-        Данный раздел предоставляет возможность протестировать работу приложения с помощью набора заранее подготовленных команд.
-        \nВ процессе тестирования система проверяет доступность различных сайтов через прокси, и вы можете наблюдать за ходом выполнения в режиме реального времени.
-        \n
-        \nОбратите внимание, что функционал данного тестирования находится на этапе разработки, и набор команд пока что ограничен.
-        \nРезультаты тестов могут быть полезны для предварительной оценки работы прокси, однако их успешное прохождение не гарантирует безупречную работу в реальных условиях.
-    </string>
+    <string name="test_disclaimer">Основное подключение временно остановится. Проверяем сайты через SOCKS5. После теста подключение восстановится.</string>
     <string name="test_crash">
         Приложение вылетело во время тестирования?
         \n\nПерейдите в настройки теста и увеличивайте время ожидания между проверками шагом в 2 секунды (2, 4, 6..).

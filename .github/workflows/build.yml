@@ -2,51 +2,80 @@ name: Build APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [master, main]
   push:
-    branches: [ codex/a32-preview ]
+    branches: [master, main, codex/unified-ui]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
-
-      - uses: actions/setup-java@v4
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Accept licenses and install NDK + CMake
+      - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
+      - name: Install Android tools
         shell: bash {0}
         run: |
+          set -e
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null
-          yes | "$SDKM" "ndk;27.0.12077973" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" > /dev/null
-          "$SDKM" --list_installed
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build debug APK
+          yes | "$SDKM" "ndk;27.0.12077973" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" "build-tools;35.0.0" > /dev/null
+      - name: Check WebUI and local SOCKS5
         run: |
-          chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug --stacktrace
-
-      - name: Verify preview APK for Android 13
+          node --check app/src/main/assets/webui/app.js
+          node --check app/src/main/assets/webui/scenes.js
+          (
+            cd app/src/main/cpp
+            gcc -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -D_DEFAULT_SOURCE -std=c99 -O2 \
+              -Wl,--wrap=listen -Wl,--wrap=daemon byedpi-jni.c \
+              byedpi/{packets,main,conev,proxy,desync,mpool,extend}.c -o "$RUNNER_TEMP/proxy"
+          )
+          python3 tests/socks_smoke.py "$RUNNER_TEMP/proxy"
+      - name: Build and test
+        run: bash gradlew testDebugUnitTest assembleDebug lintDebug assembleRelease --stacktrace
+      - name: Check package, Android 13 signature and ARM libraries
         run: |
           APK=app/build/outputs/apk/debug/app-universal-debug.apk
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          "$TOOLS/apksigner" verify --min-sdk-version 33 --max-sdk-version 33 --verbose "$APK"
+          "$TOOLS/apksigner" verify --min-sdk-version 33 --max-sdk-version 33 --verbose --print-certs "$APK"
           "$TOOLS/aapt" dump badging "$APK" > apk-metadata.txt
-          grep -E "^package: name='io.github.romanvht.byedpi.preview.tiktok2'" apk-metadata.txt
+          grep -F "package: name='io.github.romanvht.byedpi'" apk-metadata.txt
           grep -E "^native-code:.*'arm64-v8a'" apk-metadata.txt
           grep -E "^native-code:.*'armeabi-v7a'" apk-metadata.txt
-          grep -E "^sdkVersion:" apk-metadata.txt
-          cp "$APK" ByeByeDPI-TikTok-A32-v2.apk
-
-      - uses: actions/upload-artifact@v4
+          cp "$APK" ByeByeDPI-1.8.3-debug.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ByeByeDPI-TikTok-A32-v2
-          path: ByeByeDPI-TikTok-A32-v2.apk
+          name: ByeByeDPI-1.8.3-debug
+          path: ByeByeDPI-1.8.3-debug.apk
           if-no-files-found: error
+      - name: Inventory dependencies including native submodules
+        run: |
+          git submodule status --recursive > native-modules.txt
+          bash gradlew :app:dependencies --configuration releaseRuntimeClasspath > dependencies.txt
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          format: table
+          output: trivy.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reports
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/tests/testDebugUnitTest
+            native-modules.txt
+            dependencies.txt
+            trivy.txt

@@ -129,8 +129,11 @@ object HealthMonitor {
             return null
         }
         val sites = withContext(Dispatchers.IO) {
-            DomainListUtils.getActiveDomains(app).ifEmpty { FALLBACK_SITES }
+            CheckTargets.read(app).urls.ifEmpty {
+                DomainListUtils.getActiveDomains(app).ifEmpty { FALLBACK_SITES }
+            }
         }
+        val network = AutoTuneUtils.physicalNetwork(app) ?: return null
         val sample = AutoTuneUtils.sampleSites(sites, PROBE_SITES)
         val results = SiteCheckUtils(host, port).checkSitesAsync(
             sites = sample,
@@ -138,8 +141,8 @@ object HealthMonitor {
             requestTimeout = PROBE_TIMEOUT_SEC,
             concurrentRequests = PROBE_SITES,
         )
-        if (results.isEmpty()) return null
-        val ok = results.count { it.successCount > 0 }
+        if (results.isEmpty() || network != AutoTuneUtils.physicalNetwork(app)) return null
+        val ok = results.count { (it.httpStatus ?: 0) in 200..399 && it.successCount > 0 }
         // At least 70% of the sample must work. A dead domain in the sample no longer
         // makes a healthy strategy look broken.
         return ok * 10 >= results.size * 7
@@ -154,6 +157,12 @@ object HealthMonitor {
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .build()
             val created = object : ConnectivityManager.NetworkCallback() {
+                override fun onLost(network: Network) {
+                    scope.launch { onNetworkChanged(app) }
+                }
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    scope.launch { onNetworkChanged(app) }
+                }
                 override fun onAvailable(network: Network) {
                     scope.launch { onNetworkChanged(app) }
                 }
@@ -188,7 +197,7 @@ object HealthMonitor {
             val profile = AutoTuneUtils.getProfile(app, key)
             if (profile != null) {
                 if (profile != prefs.getCmdArgs()) {
-                    Log.i(TAG, "Network changed to $key, applying remembered strategy")
+                    Log.i(TAG, "Network changed, applying remembered strategy")
                     prefs.edit(commit = true) { putString("byedpi_cmd_args", profile) }
                     ServiceManager.restart(app, appStatus.second)
                 }

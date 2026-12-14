@@ -14,6 +14,9 @@ import io.github.romanvht.byedpi.activities.TestActivity
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.PrivateDnsState
 import io.github.romanvht.byedpi.services.HealthMonitor
+import io.github.romanvht.byedpi.services.ServiceManager
+import io.github.romanvht.byedpi.services.appStatus
+import io.github.romanvht.byedpi.data.AppStatus
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.ui.SettingsHeaderPreference
 import io.github.romanvht.byedpi.ui.ThemePickerDialog
@@ -23,12 +26,21 @@ import androidx.core.net.toUri
 class MainSettingsFragment : PreferenceFragmentCompat() {
     companion object {
         private val TAG: String = MainSettingsFragment::class.java.simpleName
-        private val alwaysHiddenKeys = setOf("dns_ip", "applist_type", "app_theme", "settings_empty")
+        private val alwaysHiddenKeys = setOf("dns_ip", "applist_type", "app_theme", "storage_access", "settings_empty")
         private val hiddenFromSearchKeys = setOf("dns_ip", "applist_type", "app_theme", "private_dns")
     }
 
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key in setOf("byedpi_mode", "byedpi_proxy_ip", "byedpi_proxy_port") &&
+                appStatus.first == AppStatus.Running && !TestService.isRunning) {
+                val context = requireContext()
+                val mode = context.getPreferences().mode()
+                if (mode == Mode.VPN && android.net.VpnService.prepare(context) != null) {
+                    ServiceManager.stop()
+                    Toast.makeText(context, R.string.vpn_permission_denied, Toast.LENGTH_LONG).show()
+                } else ServiceManager.restart(context, mode)
+            }
             if (key == AutoTuneUtils.KEY_ENABLED) HealthMonitor.refresh(requireContext())
             updatePreferences()
         }
@@ -39,7 +51,7 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.main_settings, rootKey)
 
-        setEditTextPreferenceListener("byedpi_proxy_ip") { checkIp(it) }
+        setEditTextPreferenceListener("byedpi_proxy_ip") { it == "127.0.0.1" || it == "::1" }
         setEditTestPreferenceListenerPort("byedpi_proxy_port")
         setEditTestPreferenceListenerInt("auto_strategy_interval", 15, 3600)
         setEditTextPreferenceListener("dns_ip") { it.isBlank() || checkNotLocalIp(it) }
@@ -98,11 +110,7 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
                 true
             }
 
-        findPreferenceNotNull<Preference>("storage_access")
-            .setOnPreferenceClickListener {
-                PermissionUtils.requestStorageAccess(this)
-                true
-            }
+        findPreferenceNotNull<Preference>("storage_access").isVisible = false
 
         findPreferenceNotNull<Preference>("donate")
             .setOnPreferenceClickListener {
@@ -193,7 +201,6 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         val applistType = findPreferenceNotNull<ListPreference>("applist_type")
         val selectedApps = findPreferenceNotNull<Preference>("selected_apps")
         val batteryOptimization = findPreferenceNotNull<Preference>("battery_optimization")
-        val storageAccess = findPreferenceNotNull<Preference>("storage_access")
 
         val uiSettings = findPreferenceNotNull<Preference>("byedpi_ui_settings")
         val cmdSettings = findPreferenceNotNull<Preference>("byedpi_cmd_settings")
@@ -252,12 +259,6 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
             batteryOptimization.summary = getString(R.string.battery_optimization_disabled_summary)
         } else {
             batteryOptimization.summary = getString(R.string.battery_optimization_summary)
-        }
-
-        if (PermissionUtils.hasStorageAccess(requireContext())) {
-            storageAccess.summary = getString(R.string.storage_access_allowed_summary)
-        } else {
-            storageAccess.summary = getString(R.string.storage_access_summary)
         }
 
         snapshotVisibility()

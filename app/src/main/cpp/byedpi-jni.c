@@ -81,3 +81,22 @@ Java_io_github_romanvht_byedpi_core_ByeDpiProxy_jniStopProxy(__attribute__((unus
     pthread_mutex_unlock(&proxy_mutex);
     return result;
 }
+
+// Check the actual bound socket as well as Kotlin's parsed command. This keeps
+// abbreviated or grouped CLI options from exposing an unauthenticated listener.
+#include <netinet/in.h>
+int __real_listen(int fd, int backlog);
+int __wrap_listen(int fd, int backlog) {
+    struct sockaddr_storage address;
+    socklen_t length = sizeof(address);
+    if (getsockname(fd, (struct sockaddr *)&address, &length) != 0) return -1;
+    if ((address.ss_family == AF_INET &&
+         ((struct sockaddr_in *)&address)->sin_addr.s_addr == htonl(INADDR_LOOPBACK)) ||
+        (address.ss_family == AF_INET6 &&
+         IN6_IS_ADDR_LOOPBACK(&((struct sockaddr_in6 *)&address)->sin6_addr))) {
+        // A burst of parallel app connections can exceed the original queue of ten.
+        return __real_listen(fd, backlog < 128 ? 128 : backlog);
+    }
+    errno = EACCES;
+    return -1;
+}

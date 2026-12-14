@@ -31,6 +31,7 @@ data class StrategyResult(
     var appMaxPoints: Int = 0,
     // Nullable so old saved results (without this field) stay readable.
     var appResults: MutableList<AppCheckResult>? = null,
+    var confirmed: Boolean = false,
     var engineError: String? = null,
     var controlResult: SiteResult? = null,
 ) {
@@ -80,7 +81,7 @@ data class StrategyResult(
     }
 
     companion object {
-        val qualityOrder: Comparator<StrategyResult> = compareBy<StrategyResult> { it.weightedPercentage }
+        val qualityOrder: Comparator<StrategyResult> = compareBy<StrategyResult> { it.verifiedPercentage }
             .thenBy { it.appSuccessPercentage }
             .thenBy { it.successfulSitePercentage }
             .thenByDescending { it.responseLatencyMs ?: Long.MAX_VALUE }
@@ -98,4 +99,5 @@ data class SiteResult(
     val responseLatencyMs: Long? = null,
     val successfulResponses: Int? = null,
     val transportError: String? = null,
+    val attempts: List<String>? = null,
 )

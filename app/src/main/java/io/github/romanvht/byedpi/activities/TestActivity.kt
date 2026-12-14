@@ -1,5 +1,9 @@
 package io.github.romanvht.byedpi.activities
 
+import io.github.romanvht.byedpi.ui.chooseTargets
+import io.github.romanvht.byedpi.ui.confirmTikTokTest
+import io.github.romanvht.byedpi.ui.summary
+import io.github.romanvht.byedpi.utility.CheckTargets
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
@@ -85,6 +89,10 @@ class TestActivity : BaseActivity() {
             }
         }
 
+        val targets = findViewById<TextView>(R.id.checkTargets)
+        fun updateTargets() { targets.text = CheckTargets.read(this).summary() }
+        updateTargets()
+        targets.setOnClickListener { chooseTargets { updateTargets() } }
         startStopButton.setOnClickListener {
             startStopButton.isClickable = false
 
@@ -115,7 +123,7 @@ class TestActivity : BaseActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_test_tiktok -> {
-                if (!TestService.isRunning) TestService.startTikTok(this)
+                if (!TestService.isRunning) confirmTikTokTest()
                 true
             }
 
@@ -142,6 +150,7 @@ class TestActivity : BaseActivity() {
 
     private fun renderState(state: TestState) {
         startStopButton.text = getString(if (state.isRunning) R.string.test_stop else R.string.test_start)
+        findViewById<View>(R.id.checkTargets).isEnabled = !state.isRunning
         startStopButton.isEnabled = !state.isStopping
         if (state.isRunning) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -171,10 +180,10 @@ class TestActivity : BaseActivity() {
         if (best != null) {
             summaryTextView.text = getString(
                 R.string.test_best_short,
-                best.successCount,
+                best.successfulSites,
                 best.totalRequests,
-                best.weightedPercentage
-            ) + " · HTTP 2xx: ${best.successfulSites}" + if (best.appList.isNotEmpty()) {
+                best.verifiedPercentage
+            ) + " · Ответили: ${best.successCount}" + if (best.appList.isNotEmpty()) {
                 val appsOk = best.appList.count { it.status != AppCheckStatus.FAILED }
                 getString(R.string.test_best_apps, appsOk, best.appList.size)
             } else {
@@ -206,6 +215,8 @@ class TestActivity : BaseActivity() {
                     strategy.isCompleted = value.isCompleted
                     strategy.siteResults.clear()
                     strategy.siteResults.addAll(value.siteResults)
+                    strategy.confirmed = value.confirmed
+                    strategy.controlResult = value.controlResult
                     strategy.engineError = value.engineError
                     strategy.appPoints = value.appPoints
                     strategy.appMaxPoints = value.appMaxPoints
@@ -220,7 +231,10 @@ class TestActivity : BaseActivity() {
     private fun addToHistory(command: String) {
         if (isTesting) return
 
-        prefs.edit(commit = true) { putString("byedpi_cmd_args", command) }
+        prefs.edit(commit = true) {
+            putBoolean("byedpi_enable_cmd_settings", true)
+            putString("byedpi_cmd_args", command)
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             cmdHistoryUtils.addCommand(command)
 

@@ -110,7 +110,15 @@ object DomainListUtils {
     fun saveLists(context: Context, lists: List<DomainList>) {
         val listsFile = File(context.filesDir, DOMAIN_LISTS_FILE)
         val json = gson.toJson(lists)
-        listsFile.writeText(json)
+        val atomic = android.util.AtomicFile(listsFile)
+        val output = atomic.startWrite()
+        try {
+            output.write(json.toByteArray())
+            atomic.finishWrite(output)
+        } catch (error: Exception) {
+            atomic.failWrite(output)
+            throw error
+        }
     }
 
     fun addList(context: Context, name: String, domains: List<String>): Boolean {

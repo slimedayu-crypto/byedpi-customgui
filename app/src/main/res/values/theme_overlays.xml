@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Selectable app styles (applied on top of Theme.ByeDPI by BaseActivity) -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="ThemeOverlay.ByeDPI.Minimal" parent="">
         <item name="colorPrimary">#6F7BFF</item>
@@ -32,8 +32,8 @@
         <item name="colorSurfaceContainerHighest">#26262F</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">32dp</item>
         <item name="appTileRadius">22dp</item>
         <item name="appButtonRadius">28dp</item>
@@ -71,8 +71,8 @@
         <item name="colorSurfaceContainerHighest">#183024</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">0dp</item>
         <item name="appTileRadius">0dp</item>
         <item name="appButtonRadius">0dp</item>
@@ -112,8 +112,8 @@
         <item name="colorSurfaceContainerHighest">#E9E4DA</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">30dp</item>
         <item name="appTileRadius">26dp</item>
         <item name="appButtonRadius">28dp</item>
@@ -151,8 +151,8 @@
         <item name="colorSurfaceContainerHighest">#2E2556</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">32dp</item>
         <item name="appTileRadius">24dp</item>
         <item name="appButtonRadius">28dp</item>
@@ -190,8 +190,8 @@
         <item name="colorSurfaceContainerHighest">#FFD23F</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">14dp</item>
         <item name="appTileRadius">14dp</item>
         <item name="appButtonRadius">12dp</item>
@@ -229,8 +229,8 @@
         <item name="colorSurfaceContainerHighest">#CED6E3</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">32dp</item>
         <item name="appTileRadius">26dp</item>
         <item name="appButtonRadius">28dp</item>
@@ -239,42 +239,42 @@
     </style>
 
     <style name="ThemeOverlay.ByeDPI.Gauge" parent="">
-        <item name="colorPrimary">#17C3FF</item>
-        <item name="colorOnPrimary">#02202C</item>
-        <item name="colorPrimaryContainer">#0B4560</item>
-        <item name="colorOnPrimaryContainer">#BDEBFF</item>
-        <item name="colorSecondary">#17C3FF</item>
-        <item name="colorOnSecondary">#02202C</item>
-        <item name="colorSecondaryContainer">#10303F</item>
-        <item name="colorOnSecondaryContainer">#BDEBFF</item>
+        <item name="colorPrimary">#FFB548</item>
+        <item name="colorOnPrimary">#281C0A</item>
+        <item name="colorPrimaryContainer">#503812</item>
+        <item name="colorOnPrimaryContainer">#FFDEAF</item>
+        <item name="colorSecondary">#FFB548</item>
+        <item name="colorOnSecondary">#281C0A</item>
+        <item name="colorSecondaryContainer">#352A1A</item>
+        <item name="colorOnSecondaryContainer">#FFDEAF</item>
         <item name="colorTertiary">#4CF0A0</item>
         <item name="colorOnTertiary">#02291A</item>
         <item name="colorError">#FF6B7D</item>
-        <item name="colorOnError">#07111A</item>
+        <item name="colorOnError">#131619</item>
         <item name="colorErrorContainer">#4A1019</item>
         <item name="colorOnErrorContainer">#FFD9DE</item>
-        <item name="android:colorBackground">#07111A</item>
-        <item name="colorOnBackground">#D8F4FF</item>
-        <item name="colorSurface">#07111A</item>
-        <item name="colorOnSurface">#D8F4FF</item>
-        <item name="colorSurfaceVariant">#132B3D</item>
-        <item name="colorOnSurfaceVariant">#4EA5C4</item>
-        <item name="colorOutline">#2A5A70</item>
-        <item name="colorOutlineVariant">#10303F</item>
-        <item name="colorSurfaceContainerLowest">#040B11</item>
-        <item name="colorSurfaceContainerLow">#0C1C28</item>
-        <item name="colorSurfaceContainer">#0F2332</item>
-        <item name="colorSurfaceContainerHigh">#132B3D</item>
-        <item name="colorSurfaceContainerHighest">#183449</item>
+        <item name="android:colorBackground">#131619</item>
+        <item name="colorOnBackground">#F5F2EA</item>
+        <item name="colorSurface">#131619</item>
+        <item name="colorOnSurface">#F5F2EA</item>
+        <item name="colorSurfaceVariant">#252A30</item>
+        <item name="colorOnSurfaceVariant">#A0A9B0</item>
+        <item name="colorOutline">#50555D</item>
+        <item name="colorOutlineVariant">#352A1A</item>
+        <item name="colorSurfaceContainerLowest">#0D1012</item>
+        <item name="colorSurfaceContainerLow">#191C21</item>
+        <item name="colorSurfaceContainer">#1D2126</item>
+        <item name="colorSurfaceContainerHigh">#252A30</item>
+        <item name="colorSurfaceContainerHighest">#313940</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">28dp</item>
         <item name="appTileRadius">20dp</item>
         <item name="appButtonRadius">16dp</item>
         <item name="appCardStrokeWidth">1dp</item>
-        <item name="appCardStrokeColor">#FF10303F</item>
+        <item name="appCardStrokeColor">#FF352A1A</item>
     </style>
 
     <style name="ThemeOverlay.ByeDPI.DotMatrix" parent="">
@@ -307,8 +307,8 @@
         <item name="colorSurfaceContainerHighest">#1E1E1E</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">26dp</item>
         <item name="appTileRadius">22dp</item>
         <item name="appButtonRadius">28dp</item>
@@ -351,8 +351,8 @@
         <item name="colorSurfaceContainerHighest">#1F4A55</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">44dp</item>
         <item name="appTileRadius">32dp</item>
         <item name="appButtonRadius">30dp</item>
@@ -395,8 +395,8 @@
         <item name="colorSurfaceContainerHighest">#3A3F66</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">40dp</item>
         <item name="appTileRadius">28dp</item>
         <item name="appButtonRadius">28dp</item>
@@ -439,8 +439,8 @@
         <item name="colorSurfaceContainerHighest">#D9CFB8</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">6dp</item>
         <item name="appTileRadius">6dp</item>
         <item name="appButtonRadius">4dp</item>
@@ -483,8 +483,8 @@
         <item name="colorSurfaceContainerHighest">#D6D8DC</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">10dp</item>
         <item name="appTileRadius">8dp</item>
         <item name="appButtonRadius">8dp</item>
@@ -526,8 +526,8 @@
         <item name="colorSurfaceContainerHighest">#5A3A22</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">40dp</item>
         <item name="appTileRadius">24dp</item>
         <item name="appButtonRadius">28dp</item>
@@ -570,8 +570,8 @@
         <item name="colorSurfaceContainerHighest">#F5DC8B</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">8dp</item>
         <item name="appTileRadius">8dp</item>
         <item name="appButtonRadius">8dp</item>
@@ -614,8 +614,8 @@
         <item name="colorSurfaceContainerHighest">#2F2F4F</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">0dp</item>
         <item name="appTileRadius">0dp</item>
         <item name="appButtonRadius">0dp</item>
@@ -658,8 +658,8 @@
         <item name="colorSurfaceContainerHighest">#FFE58F</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">40dp</item>
         <item name="appTileRadius">20dp</item>
         <item name="appButtonRadius">24dp</item>
@@ -701,8 +701,8 @@
         <item name="colorSurfaceContainerHighest">#B0B0B0</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">true</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">true</item>
         <item name="appHeroRadius">0dp</item>
         <item name="appTileRadius">0dp</item>
         <item name="appButtonRadius">0dp</item>
@@ -744,8 +744,8 @@
         <item name="colorSurfaceContainerHighest">#303036</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">6dp</item>
         <item name="appTileRadius">4dp</item>
         <item name="appButtonRadius">2dp</item>
@@ -787,8 +787,8 @@
         <item name="colorSurfaceContainerHighest">#222222</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item tools:targetApi="23" name="android:windowLightStatusBar">false</item>
+        <item tools:targetApi="27" name="android:windowLightNavigationBar">false</item>
         <item name="appHeroRadius">28dp</item>
         <item name="appTileRadius">20dp</item>
         <item name="appButtonRadius">24dp</item>

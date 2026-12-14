@@ -20,7 +20,7 @@ object TestLog {
             appendLine("Failed: ${state.failed} · Interrupted: ${state.wasInterrupted}")
             completed.forEach { strategy ->
                 appendLine()
-                appendLine(strategy.command)
+                appendLine("SOCKS · ${strategy.command} · confirmed=${strategy.confirmed}")
                 strategy.engineError?.let { appendLine("Proxy: $it") }
                 strategy.controlResult?.let {
                     val detail = it.httpStatus?.let { status -> "HTTP $status" } ?: it.transportError
@@ -35,6 +35,7 @@ object TestLog {
                         site.transportError,
                     )
                     appendLine("${site.site} — ${details.joinToString(" · ")}")
+                    site.attempts?.forEachIndexed { i, outcome -> appendLine("  #${i + 1} $outcome") }
                 }
                 strategy.appList.forEach { app ->
                     appendLine("${app.appName} — ${app.status.name} · ${app.latencyMs} ms")

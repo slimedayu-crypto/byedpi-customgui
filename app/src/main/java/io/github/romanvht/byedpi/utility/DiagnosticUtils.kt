@@ -97,18 +97,12 @@ object DiagnosticUtils {
                 R.string.diagnostic_battery_exclusion,
                 availability(context, PermissionUtils.isBatteryOptimizationDisabled(context))
             ))
-            appendLine(value(
-                context,
-                R.string.storage_access,
-                availability(context, PermissionUtils.hasStorageAccess(context))
-            ))
-
             appendLine()
             appendLine(context.getString(R.string.diagnostic_test_settings))
             appendLine(value(
                 context,
                 R.string.test_delay,
-                "${preferences.getIntStringNotNull("byedpi_proxytest_delay", 1)}${context.getString(R.string.diagnostic_seconds)}"
+                "${preferences.getIntStringNotNull("byedpi_proxytest_delay", 0)}${context.getString(R.string.diagnostic_seconds)}"
             ))
             appendLine(value(
                 context,

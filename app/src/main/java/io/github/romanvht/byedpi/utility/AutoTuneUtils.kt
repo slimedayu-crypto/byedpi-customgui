@@ -52,15 +52,31 @@ object AutoTuneUtils {
      * Key describing the current physical network (VPN transport is ignored, since our own
      * VPN is usually the active network while the service is running).
      */
+    @Suppress("DEPRECATION")
+    fun physicalNetwork(context: Context): android.net.Network? {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        fun valid(n: android.net.Network): Boolean {
+            val caps = cm.getNetworkCapabilities(n) ?: return false
+            return !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                (android.os.Build.VERSION.SDK_INT < 23 ||
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            val active = cm.activeNetwork ?: return null
+            if (valid(active)) return active
+            val caps = cm.getNetworkCapabilities(active) ?: return null
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return null
+        }
+        return cm.allNetworks.filter(::valid).singleOrNull()
+    }
+
     @SuppressLint("MissingPermission", "HardwareIds")
     @Suppress("DEPRECATION")
     fun networkKey(context: Context): String {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val caps = cm.allNetworks.mapNotNull { cm.getNetworkCapabilities(it) }.firstOrNull {
-                !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-                    it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            } ?: return "none"
+            val caps = cm.getNetworkCapabilities(physicalNetwork(context) ?: return "none") ?: return "none"
             when {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
                     val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -81,16 +97,7 @@ object AutoTuneUtils {
     }
 
     /** True if there is a physical network with validated internet access. */
-    @Suppress("DEPRECATION")
-    fun hasInternet(context: Context): Boolean = try {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        cm.allNetworks.mapNotNull { cm.getNetworkCapabilities(it) }.any {
-            !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        }
-    } catch (_: Exception) {
-        true
-    }
+    fun hasInternet(context: Context): Boolean = physicalNetwork(context) != null
 
     private fun loadProfiles(context: Context): MutableMap<String, String> {
         val json = context.getPreferences().getString(KEY_NETWORK_PROFILES, null) ?: return mutableMapOf()
@@ -179,11 +186,17 @@ object AutoTuneUtils {
         }.maxWithOrNull(compareBy<StrategyResult> { it.verifiedPercentage }.then(StrategyResult.qualityOrder))
     }
 
+    fun confirmed(first: Int, repeat: StrategyResult): Boolean {
+        if (pickBest(listOf(repeat)) == null || repeat.verifiedPercentage + VERIFY_TOLERANCE_PERCENT < first) return false
+        val consistent = repeat.siteResults.count { it.totalCount >= 2 && it.successfulResponses == it.totalCount }
+        return consistent > 0 && consistent * 100 >= repeat.totalRequests * MIN_APPLY_PERCENT
+    }
+
     fun tiktokVerificationCandidates(results: List<StrategyResult>): List<StrategyResult> =
         results.filter { it.engineError == null && it.isCompleted &&
             (it.successfulSites > 0 || it.appList.any { app -> app.status == AppCheckStatus.WORKING })
         }.sortedWith(compareByDescending<StrategyResult> { it.successfulSites }
-            .then(StrategyResult.qualityOrder.reversed()))
+            .then(java.util.Collections.reverseOrder(StrategyResult.qualityOrder)))
             .take(2)
 
     fun tiktokCanApply(result: StrategyResult): Boolean =
