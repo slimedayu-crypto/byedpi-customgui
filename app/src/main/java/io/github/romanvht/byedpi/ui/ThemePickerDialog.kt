@@ -17,7 +17,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.utility.AppStyles
-import io.github.romanvht.byedpi.utility.SettingsUtils
 import io.github.romanvht.byedpi.utility.ThemeFx
 import io.github.romanvht.byedpi.utility.getPreferences
 import io.github.romanvht.byedpi.utility.getStringNotNull
@@ -47,10 +46,8 @@ class ThemePickerDialog(
         view.findViewById<TextView>(R.id.styles_label).text =
             context.getString(R.string.theme_all_styles, styleValues.size)
 
-        animations.isChecked = prefs.getBoolean(ThemeFx.KEY_ANIMATIONS, true)
-        animations.setOnCheckedChangeListener { _, checked ->
-            prefs.edit { putBoolean(ThemeFx.KEY_ANIMATIONS, checked) }
-        }
+        val initialMotion = prefs.getBoolean(ThemeFx.KEY_ANIMATIONS, true)
+        animations.isChecked = initialMotion
 
         val dialog = MaterialAlertDialogBuilder(context).setView(view).create()
         val cards = mutableListOf<Pair<MaterialCardView, String>>()
@@ -107,9 +104,11 @@ class ThemePickerDialog(
         apply.setOnClickListener {
             val value = pending
             dialog.dismiss()
-            if (value == current) return@setOnClickListener
-            prefs.edit { putString("app_theme", value) }
-            SettingsUtils.setTheme(value)
+            if (value == current && animations.isChecked == initialMotion) return@setOnClickListener
+            prefs.edit {
+                putString("app_theme", value)
+                putBoolean(ThemeFx.KEY_ANIMATIONS, animations.isChecked)
+            }
             onApplied(value)
         }
 

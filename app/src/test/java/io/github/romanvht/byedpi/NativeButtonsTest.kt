@@ -5,6 +5,9 @@ import android.view.ViewGroup
 import android.widget.ListView
 import io.github.romanvht.byedpi.activities.MainActivity
 import io.github.romanvht.byedpi.activities.TestActivity
+import io.github.romanvht.byedpi.activities.SettingsActivity
+import io.github.romanvht.byedpi.utility.AppStyles
+import io.github.romanvht.byedpi.utility.SettingsUtils
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.utility.getCmdArgs
 import io.github.romanvht.byedpi.utility.getCmdEnable
@@ -55,6 +58,66 @@ class NativeButtonsTest {
 
     private fun ViewGroup.findViewsWithLabel(label: String) = ArrayList<View>().also {
         findViewsWithText(it, label, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+    }
+
+    private fun android.app.Activity.tab(label: Int): View =
+        findViewById<ViewGroup>(android.R.id.content).findViewsWithLabel(getString(label)).single()
+
+    @Test fun settingsToHomeAppliesNewDarkStyleAndSelectsHome() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        SettingsUtils.setTheme("orbit")
+        prefs.edit().putString("app_theme", "orbit").putBoolean("battery_optimization_requested", true).apply()
+        val home = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val original = home.get()
+        assertEquals("Орбита пуста", original.findViewById<android.widget.TextView>(R.id.status_text).text.toString())
+        original.tab(R.string.nav_settings).performClick()
+        val settingsIntent = shadowOf(original).nextStartedActivity
+        assertEquals(SettingsActivity::class.java.name, settingsIntent.component?.className)
+        home.pause().stop()
+
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java, settingsIntent).setup()
+        val looper = shadowOf(android.os.Looper.getMainLooper())
+        looper.idle()
+        settings.get().findViewById<View>(R.id.theme_card).performClick()
+        val picker = ShadowDialog.getLatestDialog()
+        val styles = original.resources.getStringArray(R.array.themes_entries).filter { AppStyles.overlay(it) != null }
+        picker.findViewById<ViewGroup>(R.id.styles_grid).getChildAt(styles.indexOf("flow")).performClick()
+        picker.findViewById<View>(R.id.apply_theme).performClick()
+        looper.idle()
+        assertEquals("flow", prefs.getString("app_theme", null))
+        val activeSettings = settings.get()
+        assertTrue(activeSettings.tab(R.string.nav_settings).isSelected)
+        activeSettings.tab(R.string.nav_home).performClick()
+        val homeIntent = shadowOf(activeSettings).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, homeIntent.component?.className)
+        settings.pause().stop().destroy()
+
+        home.restart().start().newIntent(homeIntent).resume().visible()
+        looper.idle()
+        val returned = home.get()
+        assertEquals("Поток остановлен", returned.findViewById<android.widget.TextView>(R.id.status_text).text.toString())
+        assertTrue(returned.tab(R.string.nav_home).isSelected)
+        assertFalse(returned.tab(R.string.nav_settings).isSelected)
+        home.pause().stop().destroy()
+    }
+
+    @Test fun systemBackRefreshesLightStyleOnceAndKeepsHomeSelected() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        SettingsUtils.setTheme("metro")
+        prefs.edit().putString("app_theme", "metro").putBoolean("battery_optimization_requested", true).apply()
+        val home = Robolectric.buildActivity(MainActivity::class.java).setup()
+        home.get().tab(R.string.nav_settings).performClick()
+        home.pause().stop()
+        prefs.edit().putString("app_theme", "stamp").apply()
+        home.restart().start().resume().visible()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val refreshed = home.get()
+        assertEquals("Пропуск не оформлен", refreshed.findViewById<android.widget.TextView>(R.id.status_text).text.toString())
+        assertTrue(refreshed.tab(R.string.nav_home).isSelected)
+        home.pause().stop().restart().start().resume().visible()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertSame(refreshed, home.get())
+        home.pause().stop().destroy()
     }
 
     @Test fun stopIsAvailableImmediatelyAfterStart() {

@@ -25,6 +25,9 @@ abstract class BaseActivity : AppCompatActivity() {
 
     private var fxTheme: String = "system"
     private var navigating = false
+    private var animations = true
+    private var previousTab = -1
+    private var refreshingAppearance = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val prefs = getPreferences()
@@ -35,6 +38,9 @@ abstract class BaseActivity : AppCompatActivity() {
         val appTheme = prefs.getStringNotNull("app_theme", "system")
         SettingsUtils.setTheme(appTheme)
         fxTheme = appTheme
+        animations = prefs.getBoolean(ThemeFx.KEY_ANIMATIONS, true)
+        // Arrival is animated only once, never again when Android recreates a screen.
+        if (savedInstanceState == null) previousTab = intent.getIntExtra(BottomNavBar.EXTRA_FROM, -1)
 
         val overlay = AppStyles.overlay(appTheme)
         if (overlay != null) {
@@ -85,18 +91,27 @@ abstract class BaseActivity : AppCompatActivity() {
             bar,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
-        bar.setup(tab, intent.getIntExtra(BottomNavBar.EXTRA_FROM, -1)) { target -> navigate(target) }
+        bar.setup(tab, previousTab) { target -> navigate(target) }
         return root
     }
 
     override fun onResume() {
         super.onResume()
         navigating = false
+        // CLEAR_TOP/SINGLE_TOP and system Back can reuse an older themed view tree.
+        // AppCompat only detects a night-mode change, not two styles of the same mode.
+        val prefs = getPreferences()
+        if (!isFinishing && !refreshingAppearance &&
+            (fxTheme != prefs.getStringNotNull("app_theme", "system") ||
+                animations != prefs.getBoolean(ThemeFx.KEY_ANIMATIONS, true))) {
+            refreshingAppearance = true
+            recreate()
+        }
     }
 
     protected fun navigate(target: Int) {
         val cur = navTab()
-        if (navigating || isFinishing || isDestroyed || target == cur) return
+        if (navigating || refreshingAppearance || isFinishing || isDestroyed || target == cur) return
 
         if (target == 3) {
             if (TestService.isRunning) {
