@@ -130,3 +130,10 @@ tasks.register<Exec>("runNdkBuild") {
 tasks.preBuild {
     dependsOn("runNdkBuild")
 }
+
+// Resolve the exact transitive versions for Trivy in CI, without changing normal builds.
+if (providers.gradleProperty("auditDependencies").isPresent) {
+    configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}

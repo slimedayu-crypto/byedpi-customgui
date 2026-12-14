@@ -62,10 +62,10 @@
 
     sigma: (on, s) =>
       `<span class="sg"><b>Σ</b></span>` +
-      `<span class="sg-bars"><span><em>БЛОКИРОВКИ</em><u>${on ? 0 : 100}%</u></span>` +
-      `<span class="sg-track"><i style="width:${on ? 0 : 100}%"></i></span>` +
-      `<span><em>СИГМА</em><u>${on ? pctOf(s) : 0}%</u></span>` +
-      `<span class="sg-track gold"><i style="width:${on ? pctOf(s) : 0}%"></i></span></span>`,
+      `<span class="sg-bars"><span><em>ПОДКЛЮЧЕНИЕ</em><u>${on ? 'ВКЛ' : 'ВЫКЛ'}</u></span>` +
+      `<span class="sg-track"><i style="width:${on ? 100 : 0}%"></i></span>` +
+      `<span><em>HTTP 2xx</em><u>${s.best && s.best.total ? pctOf(s) + "%" : "—"}</u></span>` +
+      `<span class="sg-track gold"><i style="width:${pctOf(s)}%"></i></span></span>`,
 
     impact: (on) => `<span class="im">${on ? '😎' : '😭'}</span>` +
       `<span class="im-btn">${on ? '■ ВЫКЛЮЧИТЬ ОБХОД' : '⏻ ВКЛЮЧИТЬ ОБХОД'}</span>`,
@@ -92,7 +92,7 @@
       `<span class="px-view"><span class="px-sky"><i class="px-hero"></i>${on ? '' : '<i class="px-tower"></i>'}</span>` +
       `<span class="px-ground"></span></span>` +
       `<span class="px-btn">${on ? '■ STOP' : '▶ START'}</span>` +
-      `<span class="px-sig"><i style="width:${on ? pctOf(s) : 0}%"></i></span>` +
+      `<span class="px-sig"><i style="width:${pctOf(s)}%"></i></span>` +
       `<small class="px-cap">SIGNAL ${on ? pctOf(s) : 0}%</small>`,
 
     bricks: (on) =>

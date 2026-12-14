@@ -61,15 +61,30 @@ jobs:
       - name: Inventory dependencies including native submodules
         run: |
           git submodule status --recursive > native-modules.txt
-          bash gradlew :app:dependencies --configuration releaseRuntimeClasspath > dependencies.txt
+          bash gradlew :app:dependencies --configuration releaseRuntimeClasspath -PauditDependencies --write-locks > dependencies.txt
+          grep -F 'androidx.webkit:webkit:' app/gradle.lockfile
+      - name: Check native submodule revisions against OSV
+        run: |
+          awk '{print $1}' native-modules.txt | jq -Rn '{queries: [inputs | {commit: .}]}' > revisions.json
+          curl --fail --silent --show-error --retry 3 --max-time 30 \
+            -H 'Content-Type: application/json' --data-binary @revisions.json \
+            https://api.osv.dev/v1/querybatch > osv.json
+          jq -e --slurpfile revisions revisions.json '(.results | length) == ($revisions[0].queries | length) and (.results | length) > 0' osv.json
+          jq -r '.results[].vulns[]?.id' osv.json
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           scanners: vuln
           severity: HIGH,CRITICAL
-          format: table
-          output: trivy.txt
+          format: json
+          output: trivy.json
+        env:
+          TRIVY_LIST_ALL_PKGS: "true"
+      - name: Verify Gradle scan coverage
+        run: |
+          jq -e '[.Results[] | select(.Target | endswith("gradle.lockfile")) | .Packages[]] | length | select(. > 0)' trivy.json
+          jq -r '.Results[].Vulnerabilities[]? | [.PkgName, .InstalledVersion, .VulnerabilityID, .Severity] | @tsv' trivy.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: reports
@@ -78,4 +93,6 @@ jobs:
             app/build/reports/tests/testDebugUnitTest
             native-modules.txt
             dependencies.txt
-            trivy.txt
+            app/gradle.lockfile
+            osv.json
+            trivy.json

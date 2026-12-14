@@ -223,6 +223,28 @@
   // the live test state), so compare them whitespace-insensitively.
   const normCmd = (c) => String(c || '').trim().replace(/\s+/g, ' ');
 
+  function showBest(score, total) {
+    const board = $('bestScore');
+    const done = Math.max(0, Number(total) || 0);
+    const ok = Math.min(done, Math.max(0, Number(score) || 0));
+    // Individual domains up to 64 targets. Larger lists use proportional groups.
+    const dots = Math.min(64, done);
+    let ring = '';
+    if (state.theme === 'orbit' && dots) {
+      const lit = Math.round(ok * dots / done);
+      ring = '<svg class="result-orbit" aria-hidden="true" viewBox="0 0 160 160">';
+      for (let i = 0; i < dots; i++) {
+        ring += `<circle cx="80" cy="7" r="${Math.min(5, 190 / dots)}" transform="rotate(${360 * i / dots} 80 80)" fill="var(--${i < lit ? 'accent' : 'muted'})" opacity="${i < lit ? 1 : .32}"/>`;
+      }
+      ring += '</svg>';
+    }
+    const html = ring + (done ? `${ok}<i>/${done}</i>` : '—<i>/—</i>');
+    if (board.lastMarkup !== html) {
+      board.innerHTML = html;
+      board.lastMarkup = html;
+    }
+  }
+
   function renderStrategies() {
     const list = $('strategyList');
     const live = {};
@@ -268,10 +290,10 @@
 
     const best = (state.best && state.best.total > 0) ? state.best : null;
     if (best) {
-      $('bestScore').innerHTML = `${best.score}<i>/${best.total}</i>`;
+      showBest(best.score, best.total);
       $('bestSub').textContent = `HTTP 2xx · ${best.score}/${best.total} · ответили ${best.reachable ?? best.score}`;
     } else {
-      $('bestScore').innerHTML = '—<i>/—</i>';
+      showBest(0, 0);
       $('bestSub').textContent = 'проверка ещё не запускалась';
     }
 
@@ -490,10 +512,10 @@
     if (!running && (t.failed || t.interrupted)) {
       $('bestSub').textContent = t.failed ? 'Проверьте сеть и настройки прокси' : 'Проверка прервана';
     } else if (running && live) {
-      $('bestScore').innerHTML = `${live.score}<i>/${live.done}</i>`;
+      showBest(live.score, live.done);
       $('bestSub').textContent = Math.round(live.pct) + '% HTTP 2xx · идёт проверка';
     } else if (t.bestTotal) {
-      $('bestScore').innerHTML = `${t.bestScore}<i>/${t.bestTotal}</i>`;
+      showBest(t.bestScore, t.bestTotal);
       $('bestSub').textContent = `HTTP 2xx · ${t.bestScore}/${t.bestTotal} · ответили ${t.bestReachable}`;
     } else if (running) {
       $('bestSub').textContent = 'идёт проверка · проверено стратегий: ' + checked;
