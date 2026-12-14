@@ -183,7 +183,42 @@ object AutoTuneUtils {
         return pool.filter {
             it.verifiedPercentage >= MIN_APPLY_PERCENT &&
                 (it.appMaxPoints == 0 || it.appSuccessPercentage >= MIN_APP_PERCENT)
-        }.maxWithOrNull(compareBy<StrategyResult> { it.verifiedPercentage }.then(StrategyResult.qualityOrder))
+        }.maxWithOrNull(StrategyResult.qualityOrder)
+    }
+
+    // Compare several candidates even when the current one is reachable but slow.
+    fun enoughSamples(results: List<StrategyResult>): Boolean {
+        val tested = results.filter { it.isCompleted }
+        if (tested.size < 3) return false
+        return tested.count {
+            it.engineError == null && it.verifiedPercentage >= GOOD_ENOUGH_PERCENT &&
+                it.reliablePercentage >= GOOD_ENOUGH_PERCENT && it.latencyCostMs != null
+        } >= 2
+    }
+
+    /** Always remeasure the incumbent when it matches the leader on coverage. */
+    fun finalists(results: List<StrategyResult>): List<StrategyResult> {
+        val leader = pickBest(results) ?: return emptyList()
+        val incumbent = results.first()
+        val runnerUp = if (leader !== incumbent &&
+            incumbent.verifiedPercentage == leader.verifiedPercentage &&
+            pickBest(listOf(incumbent)) != null) incumbent
+        else pickBest(results.filterNot { it === leader })
+        return listOfNotNull(leader, runnerUp)
+    }
+
+    fun chooseVerified(finalists: List<StrategyResult>, current: StrategyResult): StrategyResult? {
+        val verified = finalists.filter { it.confirmed }
+        val leader = pickBest(verified) ?: return null
+        if (leader === current || verified.none { it === current } ||
+            pickBest(listOf(current)) == null || current.verifiedPercentage != leader.verifiedPercentage ||
+            current.appSuccessPercentage != leader.appSuccessPercentage ||
+            current.successfulSitePercentage != leader.successfulSitePercentage ||
+            current.reliablePercentage != leader.reliablePercentage) return leader
+        val old = current.latencyCostMs ?: return leader
+        val new = leader.latencyCostMs ?: return current
+        // Avoid switching on jitter: require at least 20 ms and 10% improvement.
+        return if (old - new >= maxOf(20L, (old + 9) / 10)) leader else current
     }
 
     fun confirmed(first: Int, repeat: StrategyResult): Boolean {

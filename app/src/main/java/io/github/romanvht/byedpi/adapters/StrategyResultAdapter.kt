@@ -47,13 +47,14 @@ class StrategyResultAdapter(
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_strategy_result, parent, false)
         val holder = StrategyViewHolder(view)
 
-        holder.commandTextView.setOnClickListener {
+        holder.itemView.setOnClickListener {
             val position = holder.bindingAdapterPosition
             if (position != RecyclerView.NO_POSITION) {
                 showCommandMenu(strategies[position].command)
             }
         }
 
+        holder.commandTextView.setOnClickListener { holder.itemView.performClick() }
         holder.expandButton.setOnClickListener {
             val position = holder.bindingAdapterPosition
             if (position != RecyclerView.NO_POSITION) {
@@ -188,7 +189,7 @@ class StrategyResultAdapter(
             if (strategy.isExpanded && holder.sitesRecyclerView.isVisible) {
                 val adapter = holder.sitesRecyclerView.adapter
                 if (adapter is SiteResultAdapter) {
-                    adapter.updateSites(strategy.siteResults)
+                    adapter.updateSites(strategy.siteResults, appRows(strategy))
                 }
             }
         }
@@ -222,7 +223,8 @@ class StrategyResultAdapter(
     }
 
     private fun progressText(strategy: StrategyResult): String {
-        val base = "${strategy.successCount}/${strategy.totalRequests}"
+        val base = "${strategy.successfulSites}/${strategy.totalRequests}" +
+            (strategy.responseLatencyMs?.let { " · " + context.getString(R.string.app_check_latency, it) } ?: "")
         val apps = strategy.appList
         if (apps.isEmpty()) return base
         val ok = apps.count { it.status != AppCheckStatus.FAILED }
@@ -247,18 +249,16 @@ class StrategyResultAdapter(
         }
 
     private fun showCommandMenu(command: String) {
-        val menuItems = arrayOf(
-            context.getString(R.string.cmd_history_apply),
-            context.getString(R.string.cmd_history_copy)
-        )
+        val copy = context.getString(R.string.cmd_history_copy)
+        val canApply = !isTesting
+        val menuItems = if (canApply) arrayOf(context.getString(R.string.cmd_history_apply), copy)
+            else arrayOf(copy)
 
         AlertDialog.Builder(context)
             .setTitle(context.getString(R.string.cmd_history_menu))
             .setItems(menuItems) { _, which ->
-                when (which) {
-                    0 -> onApply(command)
-                    1 -> ClipboardUtils.copy(context, command, "command")
-                }
+                if (canApply && which == 0) onApply(command)
+                else ClipboardUtils.copy(context, command, "command")
             }
             .show()
     }

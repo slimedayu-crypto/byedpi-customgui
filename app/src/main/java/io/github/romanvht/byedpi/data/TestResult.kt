@@ -1,5 +1,12 @@
 package io.github.romanvht.byedpi.data
 
+internal fun List<Long>.medianMs(): Long? {
+    if (isEmpty()) return null
+    val ordered = sorted()
+    val low = ordered[(size - 1) / 2]
+    return low + (ordered[size / 2] - low) / 2
+}
+
 enum class AppCheckStatus(val points: Int) {
     /** App content was loaded through the proxy - the app really works. */
     WORKING(2),
@@ -63,9 +70,33 @@ data class StrategyResult(
                 (SITE_WEIGHT + APP_WEIGHT)
         } else successfulSitePercentage
 
+    // Only completed 2xx samples count. Older logs also stored timings for 403s.
+    private val timings: List<Long>
+        get() = siteResults.mapNotNull { site ->
+            val valid = site.successfulResponses?.let { it > 0 } ?: (site.httpStatus in 200..299)
+            site.responseLatencyMs?.takeIf { valid && it >= 0 }
+        }
+
     val responseLatencyMs: Long?
-        get() = siteResults.mapNotNull { it.responseLatencyMs }.sorted()
-            .let { it.getOrNull(it.size / 2) }
+        get() = timings.medianMs()
+
+    val p90LatencyMs: Long?
+        get() = timings.sorted().let { it.getOrNull((it.size * 9 + 9) / 10 - 1) }
+
+    /** Penalize slow outliers without letting one unusually slow site decide everything. */
+    val latencyCostMs: Long?
+        get() {
+            val median = responseLatencyMs ?: return null
+            return median + ((p90LatencyMs ?: median) - median) / 4
+        }
+
+    val reliablePercentage: Int
+        get() {
+            if (siteResults.isEmpty()) return successfulSitePercentage
+            val attempts = siteResults.sumOf { maxOf(it.totalCount, it.attempts?.size ?: 0) }
+            if (attempts == 0) return 0
+            return siteResults.sumOf { it.successfulResponses ?: it.successCount } * 100 / attempts
+        }
 
     val appList: List<AppCheckResult>
         get() = appResults ?: emptyList()
@@ -81,9 +112,12 @@ data class StrategyResult(
     }
 
     companion object {
-        val qualityOrder: Comparator<StrategyResult> = compareBy<StrategyResult> { it.verifiedPercentage }
+        val qualityOrder: Comparator<StrategyResult> = compareBy<StrategyResult> { it.engineError == null }
+            .thenBy { it.verifiedPercentage }
             .thenBy { it.appSuccessPercentage }
             .thenBy { it.successfulSitePercentage }
+            .thenBy { it.reliablePercentage }
+            .thenByDescending { it.latencyCostMs ?: Long.MAX_VALUE }
             .thenByDescending { it.responseLatencyMs ?: Long.MAX_VALUE }
 
         const val SITE_WEIGHT = 2

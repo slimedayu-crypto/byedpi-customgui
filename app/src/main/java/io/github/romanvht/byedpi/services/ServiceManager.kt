@@ -13,6 +13,8 @@ import io.github.romanvht.byedpi.utility.createPauseNotification
 import io.github.romanvht.byedpi.utility.registerNotificationChannel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
@@ -37,6 +39,22 @@ object ServiceManager {
         val stopped = CompletableDeferred<Unit>()
         var stopping = false
         var job: Job? = null
+    }
+
+    // Keep the operation alive across rotation and wait for the engine acknowledgement.
+    private val changing = MutableStateFlow(false)
+    val connectionPending = changing.asStateFlow()
+
+    fun requestConnection(context: Context, mode: Mode?) {
+        if (TestService.isRunning || !changing.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        scope.launch {
+            try {
+                if (mode == null) waitStop() else waitStart(app, mode)
+            } finally {
+                changing.value = false
+            }
+        }
     }
 
     fun start(context: Context, mode: Mode) {

@@ -52,11 +52,11 @@ jobs:
           grep -F "package: name='io.github.romanvht.byedpi'" apk-metadata.txt
           grep -E "^native-code:.*'arm64-v8a'" apk-metadata.txt
           grep -E "^native-code:.*'armeabi-v7a'" apk-metadata.txt
-          cp "$APK" ByeByeDPI-1.8.3-debug.apk
+          cp "$APK" ByeByeDPI-1.8.4-debug.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ByeByeDPI-1.8.3-debug
-          path: ByeByeDPI-1.8.3-debug.apk
+          name: ByeByeDPI-1.8.4-debug
+          path: ByeByeDPI-1.8.4-debug.apk
           if-no-files-found: error
       - name: Inventory dependencies including native submodules
         run: |

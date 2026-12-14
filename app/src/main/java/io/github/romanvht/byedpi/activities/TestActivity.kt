@@ -94,11 +94,14 @@ class TestActivity : BaseActivity() {
         updateTargets()
         targets.setOnClickListener { chooseTargets { updateTargets() } }
         startStopButton.setOnClickListener {
-            startStopButton.isClickable = false
-
-            if (isTesting) TestService.stop() else TestService.start(this)
-
-            startStopButton.postDelayed({ startStopButton.isClickable = true }, 1000)
+            val current = TestService.state.value
+            when {
+                current.isStopping -> return@setOnClickListener
+                current.isRunning -> TestService.stop()
+                ServiceManager.connectionPending.value ->
+                    Toast.makeText(this, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
+                else -> TestService.start(this)
+            }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -149,7 +152,11 @@ class TestActivity : BaseActivity() {
     }
 
     private fun renderState(state: TestState) {
-        startStopButton.text = getString(if (state.isRunning) R.string.test_stop else R.string.test_start)
+        startStopButton.setText(when {
+            state.isStopping -> R.string.test_stopping
+            state.isRunning -> R.string.test_stop
+            else -> R.string.test_start
+        })
         findViewById<View>(R.id.checkTargets).isEnabled = !state.isRunning
         startStopButton.isEnabled = !state.isStopping
         if (state.isRunning) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -158,12 +165,13 @@ class TestActivity : BaseActivity() {
         progressTextView.text = when {
             state.isRunning && state.currentStrategy > 0 -> getString(R.string.test_process, state.currentStrategy, state.strategies.size)
             state.isRunning -> ""
-            state.failed || state.wasInterrupted -> getString(R.string.test_proxy_error)
+            state.failed -> getString(R.string.test_proxy_error)
+            state.wasInterrupted -> getString(R.string.test_interrupted)
             state.strategies.isNotEmpty() -> getString(R.string.test_complete)
             else -> ""
         }
-        disclaimerTextView.visibility = if (state.wasInterrupted || (!state.isRunning && state.strategies.isEmpty())) View.VISIBLE else View.GONE
-        disclaimerTextView.text = getString(if (state.wasInterrupted) R.string.test_crash else R.string.test_disclaimer)
+        disclaimerTextView.visibility = if (!state.isRunning && state.strategies.isEmpty()) View.VISIBLE else View.GONE
+        disclaimerTextView.setText(R.string.test_disclaimer)
 
         if (state.isRunning && state.strategies.isNotEmpty()) {
             testProgressBar.visibility = View.VISIBLE
@@ -174,7 +182,7 @@ class TestActivity : BaseActivity() {
         }
 
         val best = state.strategies
-            .filter { it.isCompleted && it.totalRequests > 0 }
+            .filter { it.isCompleted && it.totalRequests > 0 && it.engineError == null }
             .maxWithOrNull(StrategyResult.qualityOrder)
         summaryTextView.visibility = if (!state.isRunning && best != null) View.VISIBLE else View.GONE
         if (best != null) {
@@ -183,7 +191,8 @@ class TestActivity : BaseActivity() {
                 best.successfulSites,
                 best.totalRequests,
                 best.verifiedPercentage
-            ) + " · Ответили: ${best.successCount}" + if (best.appList.isNotEmpty()) {
+            ) + (best.responseLatencyMs?.let { " · " + getString(R.string.app_check_latency, it) } ?: "") +
+                " · Ответили: ${best.successCount}" + if (best.appList.isNotEmpty()) {
                 val appsOk = best.appList.count { it.status != AppCheckStatus.FAILED }
                 getString(R.string.test_best_apps, appsOk, best.appList.size)
             } else {
@@ -229,9 +238,11 @@ class TestActivity : BaseActivity() {
     }
 
     private fun addToHistory(command: String) {
-        if (isTesting) return
-
-        prefs.edit(commit = true) {
+        if (isTesting || ServiceManager.connectionPending.value) {
+            Toast.makeText(this, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        prefs.edit {
             putBoolean("byedpi_enable_cmd_settings", true)
             putString("byedpi_cmd_args", command)
         }
@@ -239,10 +250,10 @@ class TestActivity : BaseActivity() {
             cmdHistoryUtils.addCommand(command)
 
             val mode = prefs.mode()
-            if (mode == Mode.VPN && VpnService.prepare(this@TestActivity) != null) return@launch
 
             val toastText = withContext(Dispatchers.Main) {
-                if (!isTesting && appStatus.first == AppStatus.Running) {
+                if (!isTesting && appStatus.first == AppStatus.Running &&
+                    (mode != Mode.VPN || VpnService.prepare(this@TestActivity) == null)) {
                     ServiceManager.restart(this@TestActivity, mode)
                     R.string.service_restart
                 } else {

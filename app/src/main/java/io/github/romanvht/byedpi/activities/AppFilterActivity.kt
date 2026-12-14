@@ -155,6 +155,7 @@ class AppFilterActivity : BaseActivity() {
             )
 
             recyclerView.adapter = adapter
+            if (!searchInput.text.isNullOrBlank()) adapter?.filter?.filter(searchInput.text.toString())
             emptyView.visibility = if (apps.isEmpty()) View.VISIBLE else View.GONE
             updateModeUi()
         }
@@ -208,6 +209,7 @@ class AppFilterActivity : BaseActivity() {
 
         checkButton.visibility = if (mode == "whitelist") View.VISIBLE else View.GONE
         checkButton.isEnabled = count > 0 && !checking
+        applyButton.isEnabled = adapter != null && !checking && (mode != "whitelist" || count > 0)
         if (mode != "whitelist") {
             checkSummary.visibility = View.GONE
         } else if (resultsLoaded) {
@@ -283,10 +285,10 @@ class AppFilterActivity : BaseActivity() {
     }
 
     private fun applyFilter() {
-        if (checking) return
+        if (checking || isFinishing) return
 
         val mode = currentMode()
-        val selected = adapter?.selectedPackages().orEmpty()
+        val selected = adapter?.selectedPackages() ?: return
 
         if (mode == "whitelist" && selected.isEmpty()) {
             Toast.makeText(this, R.string.app_filter_need_selection, Toast.LENGTH_SHORT).show()

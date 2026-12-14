@@ -24,7 +24,7 @@ import io.github.romanvht.byedpi.utility.getStringNotNull
 abstract class BaseActivity : AppCompatActivity() {
 
     private var fxTheme: String = "system"
-    private var navBar: BottomNavBar? = null
+    private var navigating = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val prefs = getPreferences()
@@ -85,14 +85,18 @@ abstract class BaseActivity : AppCompatActivity() {
             bar,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
-        bar.setup(tab, !intent.hasExtra(BottomNavBar.EXTRA_FROM)) { target -> navigate(target) }
-        navBar = bar
+        bar.setup(tab, intent.getIntExtra(BottomNavBar.EXTRA_FROM, -1)) { target -> navigate(target) }
         return root
     }
 
-    private fun navigate(target: Int) {
+    override fun onResume() {
+        super.onResume()
+        navigating = false
+    }
+
+    protected fun navigate(target: Int) {
         val cur = navTab()
-        if (target == cur) return
+        if (navigating || isFinishing || isDestroyed || target == cur) return
 
         if (target == 3) {
             if (TestService.isRunning) {
@@ -105,30 +109,22 @@ abstract class BaseActivity : AppCompatActivity() {
             }
         }
 
-        val go = {
-            val cls = when (target) {
-                0 -> MainActivity::class.java
-                1 -> TestActivity::class.java
-                2 -> AppFilterActivity::class.java
-                else -> SettingsActivity::class.java
-            }
-            val intent = Intent(this, cls).putExtra(BottomNavBar.EXTRA_FROM, cur)
-            if (target == 0) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
-            startActivity(intent)
-            if (target != 0 && cur != 0) finish()
-            @Suppress("DEPRECATION")
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        // Dispatch once, immediately. The destination owns the slide animation.
+        navigating = true
+        val cls = when (target) {
+            0 -> MainActivity::class.java
+            1 -> TestActivity::class.java
+            2 -> AppFilterActivity::class.java
+            else -> SettingsActivity::class.java
         }
-
-        val bar = navBar
-        if (bar != null && ThemeFx.animationsEnabled(this)) {
-            bar.select(target, true)
-            bar.postDelayed(Runnable { go() }, 200L)
-        } else {
-            go()
+        val intent = Intent(this, cls).putExtra(BottomNavBar.EXTRA_FROM, cur)
+        if (target == 0) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
+        startActivity(intent)
+        if (target != 0 && cur != 0) finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
     protected fun setupToolbar() {

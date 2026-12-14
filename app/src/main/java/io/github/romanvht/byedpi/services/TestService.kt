@@ -63,8 +63,7 @@ class TestService : Service() {
         }
 
         /**
-         * Quick automatic test: tries the most promising strategies, stops at the first good one,
-         * applies the best result and brings the bypass back up if it was running.
+         * Compare promising strategies, repeat the finalists and restore the connection.
          */
         fun startAuto(context: Context) {
             if (isRunning) return
@@ -273,21 +272,17 @@ class TestService : Service() {
                     saveResults(strategies)
                     check(stopEngine()) { "Unable to stop test proxy" }
                     currentStrategy = null
-                    // Don't interrupt a healthy current profile to benchmark the rest.
-                    if (auto && index == 0 && strategy.verifiedPercentage >= AutoTuneUtils.GOOD_ENOUGH_PERCENT &&
-                        verifyCandidate(strategy, strategies, options)) {
-                        verifiedAuto = strategy
-                        break
-                    }
+                    if (auto && AutoTuneUtils.enoughSamples(strategies)) break
                 }
                 if (auto) {
-                    val remaining = strategies.toMutableList()
-                    for (attempt in 1..2) {
-                        if (verifiedAuto != null) break
-                        val candidate = AutoTuneUtils.pickBest(remaining) ?: break
-                        remaining.remove(candidate)
-                        if (verifyCandidate(candidate, strategies, options)) verifiedAuto = candidate
+                    val finalists = AutoTuneUtils.finalists(strategies)
+                    for (candidate in finalists) {
+                        ensureActive()
+                        currentStrategy = candidate
+                        verifyCandidate(candidate, strategies, options)
+                        currentStrategy = null
                     }
+                    verifiedAuto = AutoTuneUtils.chooseVerified(finalists, strategies.first())
                 } else if (tiktok) {
                     val candidates = AutoTuneUtils.tiktokVerificationCandidates(strategies)
                     for (candidate in candidates) {

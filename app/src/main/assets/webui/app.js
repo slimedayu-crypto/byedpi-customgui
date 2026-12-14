@@ -211,7 +211,7 @@
       const active = normCmd(best.cmd) === normCmd(state.strategyCmd);
       bestCard.disabled = active;
       $('homeBestAction').textContent = active ? 'Уже применяется' : 'Применить';
-      $('homeBestPct').textContent = (best.percent || 0) + '% · ' + (best.score || 0) + '/' + (best.total || 0);
+      $('homeBestPct').textContent = (best.percent || 0) + '% · ' + (best.score || 0) + '/' + (best.total || 0) + latencyText(best.latency);
       $('homeBestBar').style.width = Math.min(100, best.percent || 0) + '%';
       $('homeBestCmd').textContent = best.cmd;
     } else {
@@ -222,6 +222,8 @@
   // Commands arrive from several sources (pinned history, the asset list and
   // the live test state), so compare them whitespace-insensitively.
   const normCmd = (c) => String(c || '').trim().replace(/\s+/g, ' ');
+
+  const latencyText = value => Number.isFinite(value) ? ` · ${value} мс` : '';
 
   function showBest(score, total) {
     const board = $('bestScore');
@@ -262,7 +264,7 @@
         done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
         tested: done > 0 || !!l.total,
-        latency: l.latency,
+        latency: l.latency, reliable: l.reliable, cost: l.cost,
         running: !!l.total && !l.completed
       });
     });
@@ -277,7 +279,7 @@
       items.push({
         name: '', cmd: l.cmd, score: l.success || 0, total: l.total, done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
-        tested: true, latency: l.latency, running: !!l.total && !l.completed
+        tested: true, latency: l.latency, reliable: l.reliable, cost: l.cost, running: !!l.total && !l.completed
       });
     });
 
@@ -285,13 +287,15 @@
     const isCurrent = command => normCmd(command) === currentCommand;
     items.sort((a, b) => Number(isCurrent(b.cmd)) - Number(isCurrent(a.cmd)) ||
       (b.percent || 0) - (a.percent || 0) ||
-      (a.latency == null ? Infinity : a.latency) - (b.latency == null ? Infinity : b.latency) ||
+      (b.reliable ?? b.percent ?? 0) - (a.reliable ?? a.percent ?? 0) ||
+      (a.cost ?? a.latency ?? Infinity) - (b.cost ?? b.latency ?? Infinity) ||
+      (a.latency ?? Infinity) - (b.latency ?? Infinity) ||
       (b.score || 0) - (a.score || 0));
 
     const best = (state.best && state.best.total > 0) ? state.best : null;
     if (best) {
       showBest(best.score, best.total);
-      $('bestSub').textContent = `HTTP 2xx · ${best.score}/${best.total} · ответили ${best.reachable ?? best.score}`;
+      $('bestSub').textContent = `HTTP 2xx · ${best.score}/${best.total} · ответили ${best.reachable ?? best.score}` + latencyText(best.latency);
     } else {
       showBest(0, 0);
       $('bestSub').textContent = 'проверка ещё не запускалась';
@@ -516,7 +520,7 @@
       $('bestSub').textContent = Math.round(live.pct) + '% HTTP 2xx · идёт проверка';
     } else if (t.bestTotal) {
       showBest(t.bestScore, t.bestTotal);
-      $('bestSub').textContent = `HTTP 2xx · ${t.bestScore}/${t.bestTotal} · ответили ${t.bestReachable}`;
+      $('bestSub').textContent = `HTTP 2xx · ${t.bestScore}/${t.bestTotal} · ответили ${t.bestReachable}` + latencyText(t.bestLatency);
     } else if (running) {
       $('bestSub').textContent = 'идёт проверка · проверено стратегий: ' + checked;
     }

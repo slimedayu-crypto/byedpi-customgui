@@ -357,4 +357,9 @@
     <string name="license_summary">GNU General Public License v3.0</string>
     <string name="license_message">ByeDPI Android распространяется по лицензии GNU GPL v3.0: код можно использовать, изменять и распространять на тех же условиях.</string>
     <string name="license_open">Открыть лицензию</string>
+    <string name="test_in_progress">Идёт проверка…</string>
+    <string name="power_stopping">Отключение…</string>
+    <string name="power_starting">Подключение…</string>
+    <string name="test_stopping">Остановка…</string>
+    <string name="test_interrupted">Проверка прервана</string>
 </resources>

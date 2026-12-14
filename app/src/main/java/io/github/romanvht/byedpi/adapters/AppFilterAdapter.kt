@@ -181,30 +181,30 @@ class AppFilterAdapter(
         holder.iconLoadJob?.cancel()
     }
 
-    override fun getFilter(): Filter {
-        return object : Filter() {
-            override fun performFiltering(constraint: CharSequence?): FilterResults {
-                val query = constraint?.toString()?.trim()?.lowercase().orEmpty()
-                val filteredList = if (query.isEmpty()) {
-                    originalApps
-                } else {
-                    originalApps.filter {
-                        it.appName.lowercase().contains(query) ||
-                            it.packageName.lowercase().contains(query)
-                    }
+    override fun getFilter(): Filter = searchFilter
+
+    private val searchFilter = object : Filter() {
+        override fun performFiltering(constraint: CharSequence?): FilterResults {
+            val query = constraint?.toString()?.trim()?.lowercase().orEmpty()
+            val filteredList = if (query.isEmpty()) {
+                originalApps
+            } else {
+                originalApps.filter {
+                    it.appName.lowercase().contains(query) ||
+                        it.packageName.lowercase().contains(query)
                 }
-
-                return FilterResults().apply { values = filteredList }
             }
 
-            @SuppressLint("NotifyDataSetChanged")
-            override fun publishResults(constraint: CharSequence, filterResults: FilterResults) {
-                val newList = (filterResults.values as List<*>).filterIsInstance<AppInfo>()
-                filteredApps.clear()
-                filteredApps.addAll(newList.sortedWith(order))
-                notifyDataSetChanged()
-                onFilteredCountChanged(filteredApps.size)
-            }
+            return FilterResults().apply { values = filteredList }
+        }
+
+        @SuppressLint("NotifyDataSetChanged")
+        override fun publishResults(constraint: CharSequence, filterResults: FilterResults) {
+            val newList = (filterResults.values as List<*>).filterIsInstance<AppInfo>()
+            filteredApps.clear()
+            filteredApps.addAll(newList.sortedWith(order))
+            notifyDataSetChanged()
+            onFilteredCountChanged(filteredApps.size)
         }
     }
 
@@ -219,9 +219,12 @@ class AppFilterAdapter(
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     fun clearResults() {
+        if (results.isEmpty()) return
+        val changed = results.keys.toSet()
         results.clear()
-        notifyDataSetChanged()
+        filteredApps.forEachIndexed { index, app ->
+            if (app.packageName in changed) notifyItemChanged(index)
+        }
     }
 }

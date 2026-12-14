@@ -156,83 +156,79 @@ object ThemeFx {
 
     private fun enter(v: View, fx: Fx, index: Int) {
         v.animate().cancel()
+        reset(v)
         v.alpha = 0f
-        v.post {
-            val d = dp(v, 1f)
-            var duration = 380L
-            var interp: TimeInterpolator = DecelerateInterpolator(2f)
-            v.pivotX = v.width / 2f
-            v.pivotY = v.height / 2f
-            when (fx.enter) {
-                Enter.FADE -> v.translationY = 14 * d
-                Enter.DOTS -> {
-                    duration = 440L
-                    interp = Steps(4)
-                }
-                Enter.FLOW -> {
-                    v.translationX = -48 * d
-                    v.translationY = 16 * d
-                    duration = 680L
-                    interp = PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
-                }
-                Enter.POP -> {
-                    v.scaleX = 0.6f; v.scaleY = 0.6f
-                    interp = OvershootInterpolator(1.6f)
-                }
-                Enter.SLAM -> {
-                    v.scaleX = 1.5f; v.scaleY = 1.5f; v.rotation = -4f
-                    duration = 240L
-                    interp = DecelerateInterpolator(1.6f)
-                }
-                Enter.TRAIN -> {
-                    v.translationX = v.rootView.width.toFloat()
-                    duration = 320L
-                    interp = DecelerateInterpolator(1.4f)
-                }
-                Enter.SWING -> {
-                    v.pivotX = 0f; v.pivotY = 0f
-                    v.rotation = -7f; v.translationY = 18 * d
-                    duration = 520L
-                    interp = OvershootInterpolator(2.2f)
-                }
-                Enter.DROP -> {
-                    v.translationY = -90 * d
-                    duration = 560L
-                    interp = BounceInterpolator()
-                }
-                Enter.STEPS -> {
-                    v.translationY = 18 * d
-                    duration = 360L
-                    interp = Steps(6)
-                }
-                Enter.WOBBLE -> {
-                    v.rotation = -10f; v.scaleX = 0.8f; v.scaleY = 0.8f
-                    duration = 520L
-                    interp = OvershootInterpolator(3f)
-                }
-                Enter.WINDOW -> {
-                    v.scaleX = 0.92f; v.scaleY = 0.92f
-                    duration = 160L
-                    interp = Steps(2)
-                }
-                Enter.ZOOM -> {
-                    v.scaleX = 1.45f; v.scaleY = 1.45f
-                    duration = 230L
-                    interp = DecelerateInterpolator(1.2f)
-                }
-                Enter.SLOW -> {
-                    v.translationY = 10 * d
-                    duration = 820L
-                }
+        val d = dp(v, 1f)
+        var duration = 380L
+        var interp: TimeInterpolator = DecelerateInterpolator(2f)
+        when (fx.enter) {
+            Enter.FADE -> v.translationY = 14 * d
+            Enter.DOTS -> {
+                duration = 440L
+                interp = Steps(4)
             }
-            v.animate()
-                .alpha(1f).translationX(0f).translationY(0f)
-                .scaleX(1f).scaleY(1f).rotation(0f)
-                .setDuration(duration)
-                .setStartDelay(index * fx.stagger)
-                .setInterpolator(interp)
-                .start()
+            Enter.FLOW -> {
+                v.translationX = -48 * d
+                v.translationY = 16 * d
+                duration = 680L
+                interp = PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
+            }
+            Enter.POP -> {
+                v.scaleX = 0.6f; v.scaleY = 0.6f
+                interp = OvershootInterpolator(1.6f)
+            }
+            Enter.SLAM -> {
+                v.scaleX = 1.5f; v.scaleY = 1.5f; v.rotation = -4f
+                duration = 240L
+                interp = DecelerateInterpolator(1.6f)
+            }
+            Enter.TRAIN -> {
+                v.translationX = v.rootView.width.toFloat()
+                duration = 320L
+                interp = DecelerateInterpolator(1.4f)
+            }
+            Enter.SWING -> {
+                v.rotation = -7f; v.translationY = 18 * d
+                duration = 520L
+                interp = OvershootInterpolator(2.2f)
+            }
+            Enter.DROP -> {
+                v.translationY = -90 * d
+                duration = 560L
+                interp = BounceInterpolator()
+            }
+            Enter.STEPS -> {
+                v.translationY = 18 * d
+                duration = 360L
+                interp = Steps(6)
+            }
+            Enter.WOBBLE -> {
+                v.rotation = -10f; v.scaleX = 0.8f; v.scaleY = 0.8f
+                duration = 520L
+                interp = OvershootInterpolator(3f)
+            }
+            Enter.WINDOW -> {
+                v.scaleX = 0.92f; v.scaleY = 0.92f
+                duration = 160L
+                interp = Steps(2)
+            }
+            Enter.ZOOM -> {
+                v.scaleX = 1.45f; v.scaleY = 1.45f
+                duration = 230L
+                interp = DecelerateInterpolator(1.2f)
+            }
+            Enter.SLOW -> {
+                v.translationY = 10 * d
+                duration = 820L
+            }
         }
+        v.animate()
+            .alpha(1f).translationX(0f).translationY(0f)
+            .scaleX(1f).scaleY(1f).rotation(0f)
+            .setDuration(duration)
+            .setStartDelay(minOf(index * fx.stagger, 180L))
+            .setInterpolator(interp)
+            .start()
     }
 
     private fun animateList(rv: RecyclerView, fx: Fx) {
@@ -260,7 +256,9 @@ object ThemeFx {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun bindTap(v: View, fx: Fx) {
-        if (fx.tap == Tap.NONE || v.getTag(R.id.fx_tap) != null) return
+        // Never replace gestures on editable fields, switches or non-clickable list roots.
+        if (fx.tap == Tap.NONE || !v.isClickable || v is android.widget.EditText ||
+            v is android.widget.CompoundButton || v.getTag(R.id.fx_tap) != null) return
         v.setTag(R.id.fx_tap, true)
         v.setOnTouchListener { view, ev ->
             when (ev.actionMasked) {
@@ -272,6 +270,9 @@ object ThemeFx {
     }
 
     private fun press(v: View, tap: Tap) {
+        // A tap can interrupt the entrance before its delayed first frame.
+        v.animate().cancel()
+        reset(v)
         val a = v.animate().setStartDelay(0L)
         when (tap) {
             Tap.SCALE -> a.scaleX(0.95f).scaleY(0.95f).setDuration(90L).setInterpolator(DecelerateInterpolator())
@@ -318,6 +319,7 @@ object ThemeFx {
         if (!enabled(icon.context)) return
 
         val last = icon.getTag(R.id.fx_state) as? Boolean
+        if (last == active && (!active || (icon.getTag(R.id.fx_idle) as? Animator)?.isStarted == true)) return
         icon.setTag(R.id.fx_state, active)
         (icon.getTag(R.id.fx_idle) as? Animator)?.cancel()
         icon.setTag(R.id.fx_idle, null)
@@ -334,6 +336,8 @@ object ThemeFx {
 
     private fun burst(card: View, fx: Fx, active: Boolean) {
         card.animate().cancel()
+        reset(card)
+        card.animate().setStartDelay(0L)
         val d = dp(card, 1f)
         when {
             fx.enter == Enter.WINDOW && !active -> {

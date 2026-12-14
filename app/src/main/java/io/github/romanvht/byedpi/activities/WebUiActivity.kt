@@ -410,7 +410,7 @@ class WebUiActivity : AppCompatActivity() {
         val cmdKey = normCmd(cmd)
         val matched = pinned.firstOrNull { normCmd(it.text) == cmdKey }
         val resultByCmd = live.associateBy { normCmd(it.command) }
-        val bestResult = live.filter { it.isCompleted }.maxWithOrNull(StrategyResult.qualityOrder)
+        val bestResult = live.filter { it.isCompleted && it.engineError == null }.maxWithOrNull(StrategyResult.qualityOrder)
         val networkKey = AutoTuneUtils.networkKey(this)
         val networkLabel = when {
             networkKey.startsWith("wifi") -> "Wi-Fi"
@@ -462,6 +462,8 @@ class WebUiActivity : AppCompatActivity() {
                         put("done", done)
                         put("percent", if (done > 0) score * 100 / done else 0)
                         put("latency", r?.responseLatencyMs)
+                        put("reliable", r?.reliablePercentage)
+                        put("cost", r?.latencyCostMs)
                         put("tested", r != null)
                         put("completed", r?.isCompleted == true)
                     })
@@ -473,6 +475,7 @@ class WebUiActivity : AppCompatActivity() {
                 put("total", bestResult?.totalRequests ?: 0)
                 put("percent", bestResult?.successfulSitePercentage ?: 0)
                 put("reachable", bestResult?.successCount ?: 0)
+                put("latency", bestResult?.responseLatencyMs)
             })
         }
     }
@@ -510,7 +513,7 @@ class WebUiActivity : AppCompatActivity() {
     }
 
     private fun buildTune(state: TestState): JSONObject {
-        val completed = state.strategies.filter { it.isCompleted && it.totalRequests > 0 }
+        val completed = state.strategies.filter { it.isCompleted && it.totalRequests > 0 && it.engineError == null }
         val best = completed.maxWithOrNull(StrategyResult.qualityOrder)
         return JSONObject().apply {
             put("loaded", state.isLoaded)
@@ -524,6 +527,7 @@ class WebUiActivity : AppCompatActivity() {
             put("bestScore", best?.successfulSites ?: 0)
             put("bestTotal", best?.totalRequests ?: 0)
             put("bestReachable", best?.successCount ?: 0)
+            put("bestLatency", best?.responseLatencyMs)
             put("strategies", JSONArray().apply {
                 state.strategies.forEach { result ->
                     val done = when {
@@ -539,6 +543,8 @@ class WebUiActivity : AppCompatActivity() {
                         put("completed", result.isCompleted)
                         put("progress", result.currentProgress)
                         put("latency", result.responseLatencyMs)
+                        put("reliable", result.reliablePercentage)
+                        put("cost", result.latencyCostMs)
                     })
                 }
             })

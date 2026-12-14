@@ -56,7 +56,7 @@ class BottomNavBar(context: Context) : FrameLayout(context) {
 
     private var selected = -1
     private var initial = 0
-    private var entrance = false
+    private var fromTab = -1
     private var ready = false
     private var onSelect: ((Int) -> Unit)? = null
 
@@ -142,10 +142,10 @@ class BottomNavBar(context: Context) : FrameLayout(context) {
         })
     }
 
-    /** [tab] is the screen shown now; [entrance] slides the bar in from the bottom. */
-    fun setup(tab: Int, entrance: Boolean, onSelect: (Int) -> Unit) {
+    /** Always paint the actual screen. The previous tab is only an animation origin. */
+    fun setup(tab: Int, fromTab: Int, onSelect: (Int) -> Unit) {
         this.initial = tab
-        this.entrance = entrance
+        this.fromTab = fromTab
         this.onSelect = onSelect
         if (ready) start()
     }
@@ -161,10 +161,11 @@ class BottomNavBar(context: Context) : FrameLayout(context) {
     }
 
     private fun start() {
-        selected = initial
-        pill.translationX = pillX(initial)
-        paint(initial, false)
-        if (entrance && ThemeFx.animationsEnabled(context)) {
+        selected = fromTab.takeIf { it in items.indices } ?: initial
+        pill.translationX = pillX(selected)
+        paint(selected, false)
+        select(initial, true)
+        if (fromTab == -1 && ThemeFx.animationsEnabled(context)) {
             translationY = max(height, dp(80f).toInt()).toFloat()
             animate().translationY(0f).setStartDelay(120L).setDuration(460L)
                 .setInterpolator(DecelerateInterpolator(2f)).start()
@@ -177,7 +178,7 @@ class BottomNavBar(context: Context) : FrameLayout(context) {
     }
 
     /** Move the pill to [i]; with [animate] it stretches and the icon bounces. */
-    fun select(i: Int, animate: Boolean) {
+    private fun select(i: Int, animate: Boolean) {
         if (i == selected || i !in items.indices) return
         selected = i
         val tx = pillX(i)

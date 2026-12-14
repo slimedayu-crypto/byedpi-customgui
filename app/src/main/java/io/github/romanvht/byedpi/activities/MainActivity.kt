@@ -26,6 +26,10 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.databinding.ActivityMainBinding
@@ -67,10 +71,19 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private var awaitingPermission = false
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("awaitingVpn", awaitingPermission)
+        super.onSaveInstanceState(outState)
+    }
+
     private val vpnRegister =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            awaitingPermission = false
             if (it.resultCode == RESULT_OK) {
-                ServiceManager.start(this, Mode.VPN)
+                ServiceManager.requestConnection(this, Mode.VPN)
+                updateStatus()
             } else {
                 Toast.makeText(this, R.string.vpn_permission_denied, Toast.LENGTH_SHORT).show()
                 updateStatus()
@@ -170,23 +183,24 @@ class MainActivity : BaseActivity() {
 
         ContextCompat.registerReceiver(this, receiver, intentFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
-        binding.statusButtonCard.setOnClickListener {
-            binding.statusButtonCard.isClickable = false
-
-            val (status, _) = appStatus
-            when (status) {
-                AppStatus.Halted -> start()
-                AppStatus.Running -> stop()
+        awaitingPermission = savedInstanceState?.getBoolean("awaitingVpn") == true
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(ServiceManager.connectionPending, TestService.state) { pending, test ->
+                    pending to test.isRunning
+                }.distinctUntilChanged().collect { updateStatus() }
             }
-
-            binding.statusButtonCard.postDelayed({
-                binding.statusButtonCard.isClickable = true
-            }, 1000)
         }
-
-        binding.scene.setOnClickListener {
-            if (binding.statusButtonCard.isClickable) binding.statusButtonCard.performClick()
+        val toggle = View.OnClickListener {
+            if (!awaitingPermission && !ServiceManager.connectionPending.value && !TestService.isRunning) {
+                when (appStatus.first) {
+                    AppStatus.Halted -> start()
+                    AppStatus.Running -> ServiceManager.requestConnection(this, null)
+                }
+            }
         }
+        binding.statusButtonCard.setOnClickListener(toggle)
+        binding.scene.setOnClickListener(toggle)
         binding.strategyButton.setOnClickListener {
             showStrategyPicker()
         }
@@ -197,7 +211,8 @@ class MainActivity : BaseActivity() {
             requestBatteryOptimization()
         }
 
-        if (!TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
+        if (savedInstanceState == null && !ServiceManager.connectionPending.value &&
+            !TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
             appStatus.first != AppStatus.Running) {
             this.start()
         }
@@ -219,8 +234,9 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        strategyPicker?.dismiss()
         unregisterReceiver(receiver)
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(
@@ -332,18 +348,16 @@ class MainActivity : BaseActivity() {
             Mode.VPN -> {
                 val intentPrepare = VpnService.prepare(this)
                 if (intentPrepare != null) {
+                    awaitingPermission = true
+                    updateStatus()
                     vpnRegister.launch(intentPrepare)
                 } else {
-                    ServiceManager.start(this, Mode.VPN)
+                    ServiceManager.requestConnection(this, Mode.VPN)
                 }
             }
 
-            Mode.Proxy -> ServiceManager.start(this, Mode.Proxy)
+            Mode.Proxy -> ServiceManager.requestConnection(this, Mode.Proxy)
         }
-    }
-
-    private fun stop() {
-        ServiceManager.stop()
     }
 
     private fun updateStatus() {
@@ -369,7 +383,18 @@ class MainActivity : BaseActivity() {
         binding.statusButtonCard.setCardBackgroundColor(background)
         binding.statusButtonIcon.imageTintList = ColorStateList.valueOf(foreground)
         binding.statusButtonLabel.setTextColor(foreground)
-        binding.statusButtonLabel.setText(if (running) R.string.vpn_disconnect else R.string.vpn_connect)
+        val pending = awaitingPermission || ServiceManager.connectionPending.value
+        val ready = !pending && !TestService.isRunning
+        binding.statusButtonCard.isEnabled = ready
+        binding.scene.isEnabled = ready
+        binding.strategyButton.isEnabled = ready
+        binding.statusButtonLabel.setText(when {
+            TestService.isRunning -> R.string.test_in_progress
+            pending && running -> R.string.power_stopping
+            pending -> R.string.power_starting
+            running -> R.string.vpn_disconnect
+            else -> R.string.vpn_connect
+        })
         binding.statusButtonCard.contentDescription = binding.statusButtonLabel.text
         ThemeFx.status(binding.statusButtonCard, binding.statusButtonIcon, running)
     }
@@ -400,11 +425,14 @@ class MainActivity : BaseActivity() {
         binding.strategyButtonText.visibility = if (currentCmdArgs.isNotBlank()) View.VISIBLE else View.GONE
     }
 
+    private var strategyPicker: AlertDialog? = null
+
     private fun showStrategyPicker() {
+        if (strategyPicker?.isShowing == true) return
         val pinned = historyUtils.getPinnedHistory()
 
         if (pinned.isEmpty()) {
-            Toast.makeText(this, R.string.main_strategy_no_pinned, Toast.LENGTH_SHORT).show()
+            navigate(1)
             return
         }
 
@@ -461,11 +489,17 @@ class MainActivity : BaseActivity() {
             dialog.dismiss()
         }
 
+        strategyPicker = dialog
+        dialog.setOnDismissListener { if (strategyPicker === dialog) strategyPicker = null }
         dialog.show()
     }
 
     private fun applyStrategy(commandText: String) {
-        getPreferences().edit { putString("byedpi_cmd_args", commandText) }
+        if (TestService.isRunning || ServiceManager.connectionPending.value) return
+        getPreferences().edit {
+            putBoolean("byedpi_enable_cmd_settings", true)
+            putString("byedpi_cmd_args", commandText)
+        }
 
         updateStrategyButton()
 

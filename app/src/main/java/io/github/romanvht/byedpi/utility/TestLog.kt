@@ -27,6 +27,9 @@ object TestLog {
                     appendLine("Cloudflare control: ${detail ?: "no response"}")
                 }
                 appendLine("Reachable: ${strategy.successCount}/${strategy.totalRequests} · HTTP 2xx: ${strategy.successfulSites}")
+                strategy.responseLatencyMs?.let {
+                    appendLine("HTTP 2xx median: $it ms · p90: ${strategy.p90LatencyMs} ms · success/attempts: ${strategy.reliablePercentage}%")
+                }
                 strategy.siteResults.forEach { site ->
                     val details = listOfNotNull(
                         "${site.successCount}/${site.totalCount}",

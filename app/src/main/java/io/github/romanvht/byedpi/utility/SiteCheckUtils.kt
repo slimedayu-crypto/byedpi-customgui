@@ -3,6 +3,7 @@ package io.github.romanvht.byedpi.utility
 import android.os.SystemClock
 import android.util.Log
 import io.github.romanvht.byedpi.data.SiteResult
+import io.github.romanvht.byedpi.data.medianMs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -69,6 +70,7 @@ class SiteCheckUtils(
         val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(proxyIp, proxyPort))
         val attempts = if (retrySingleFailure) maxOf(requestsCount, 2) else requestsCount
         val latencies = mutableListOf<Long>()
+        var reachable = 0
         var lastStatus: Int? = null
         var successfulResponses = 0
         var transportError: String? = null
@@ -85,6 +87,7 @@ class SiteCheckUtils(
             try {
                 connection = url.openConnection(proxy) as HttpURLConnection
                 val timeoutMs = timeout.coerceIn(1L, 60L).toInt() * 1000
+                connection.useCaches = false
                 connection.connectTimeout = timeoutMs
                 connection.readTimeout = timeoutMs
                 connection.setRequestProperty("Connection", "close")
@@ -120,8 +123,9 @@ class SiteCheckUtils(
                 if (status in 200..299) {
                     if (read == 0L && declared != 0L && status != 204 && status != 205) continue
                     successfulResponses++
+                    latencies.add(headersMs)
                 }
-                latencies.add(headersMs)
+                reachable++
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -139,8 +143,8 @@ class SiteCheckUtils(
             }
         }
         return SiteResult(
-            site, minOf(latencies.size, requestsCount), requestsCount, lastStatus,
-            latencies.sorted().getOrNull(latencies.size / 2), successfulResponses, transportError, outcomes,
+            site, minOf(reachable, requestsCount), requestsCount, lastStatus,
+            latencies.medianMs(), successfulResponses, transportError, outcomes,
         )
     }
 
