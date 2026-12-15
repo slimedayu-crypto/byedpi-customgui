@@ -254,4 +254,10 @@
     <string name="nav_strategies">Stratejiler</string>
     <string name="nav_apps">Uygulamalar</string>
     <string name="nav_settings">Ayarlar</string>
+    <string name="recheck_best">"En iyi %1$d stratejiyi yeniden dene · adres başına 3 istek"</string>
+    <string name="attempts_label">"Başarılı denemeler"</string>
+    <string name="attempts_summary">"Başarılı denemeler %1$d/%2$d"</string>
+    <string name="repeat_pass">" · doğrulandı"</string>
+    <string name="repeat_fail">" · doğrulanmadı"</string>
+    <string name="one_sample">" · tek ölçüm"</string>
 </resources>

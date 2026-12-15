@@ -75,11 +75,13 @@ class SiteCheckUtils(
         var successfulResponses = 0
         var transportError: String? = null
         val outcomes = mutableListOf<String>()
+        val durations = mutableListOf<Long>()
         for (attempt in 0 until attempts) {
             coroutineContext.ensureActive()
             if (successfulResponses >= requestsCount) break
             if (attempt > 0) delay(150)
 
+            val attemptStart = SystemClock.elapsedRealtime()
             var connection: HttpURLConnection? = null
             var headersReceived = false
             transportError = null
@@ -121,7 +123,10 @@ class SiteCheckUtils(
                     continue
                 }
                 if (status in 200..299) {
-                    if (read == 0L && declared != 0L && status != 204 && status != 205) continue
+                    if (read == 0L && declared != 0L && status != 204 && status != 205) {
+                        transportError = "EMPTY_BODY"
+                        continue
+                    }
                     successfulResponses++
                     latencies.add(headersMs)
                 }
@@ -138,6 +143,7 @@ class SiteCheckUtils(
                 }
                 Log.d("SiteChecker", "Could not read $site", e)
             } finally {
+                durations.add(SystemClock.elapsedRealtime() - attemptStart)
                 outcomes.add(transportError ?: lastStatus?.let { "HTTP $it" } ?: "NO_RESPONSE")
                 connection?.disconnect()
             }
@@ -145,6 +151,7 @@ class SiteCheckUtils(
         return SiteResult(
             site, minOf(reachable, requestsCount), requestsCount, lastStatus,
             latencies.medianMs(), successfulResponses, transportError, outcomes,
+            headerSamplesMs = latencies, attemptDurationsMs = durations,
         )
     }
 

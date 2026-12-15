@@ -528,7 +528,7 @@ body:is(.theme-dotmatrix,.theme-pixel,.theme-terminal) { font-family: var(--mono
 body:is(.theme-stamp,.theme-tuner,.theme-sigma) :is(.home-title,h2,.brand) { font-family: Georgia,serif; letter-spacing: .01em; }
 body.theme-stamp { background-image: repeating-linear-gradient(0deg,transparent 0 33px,#29456917 33px 34px); }
 body.theme-impact .home-title { text-shadow: 2px 3px #000; text-align: center; }
-body.theme-orbit .best-board-score { position: relative; border-radius: 50%; width: 156px; height: 156px; display: inline-flex; justify-content: center; align-items: center; align-self: center; margin-block: 10px; }
+body.theme-orbit .best-board-score { justify-self: center; position: relative; border-radius: 50%; width: 156px; height: 156px; display: inline-flex; justify-content: center; align-items: center; align-self: center; margin-block: 10px; }
 .strategy-row { display: flex; }
 .strategy-row .grow { flex: 1 1 90px; }
 .strategy-row .strategy-cmd { overflow-wrap: anywhere; white-space: normal; }
@@ -540,7 +540,8 @@ body.theme-orbit .best-board-score { position: relative; border-radius: 50%; wid
 .theme-item .preview { min-height: 58px; border-radius: 12px; }
 .theme-item .preview-dot { width: 26px; height: 26px; }
 .theme-item.selected { box-shadow: inset 0 0 0 1px var(--accent); }
-#checkTargets { white-space: normal; }
+#checkTargets, #recheckBest { white-space: normal; }
+#recheckBest { min-height: 48px; height: auto; }
 @keyframes revolve { to { transform: rotate(calc(var(--a) + 360deg)) translateX(var(--r)); } }
 @keyframes tide { to { transform: translateY(6px); } }
 @keyframes signalIn { from { transform: scale(.93); opacity: .35; } }

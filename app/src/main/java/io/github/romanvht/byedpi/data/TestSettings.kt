@@ -14,4 +14,5 @@ data class TestSettings(
     val tiktok: Boolean = false,
     val quick: Boolean = false,
     val ipv6: Boolean = false,
+    val recheck: Boolean = false,
 )

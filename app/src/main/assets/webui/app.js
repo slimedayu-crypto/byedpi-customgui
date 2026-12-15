@@ -205,7 +205,7 @@
 
     const best = state.best || null;
     const bestCard = $('homeBest');
-    if (best && best.cmd) {
+    if (best && best.cmd && best.score > 0) {
       bestCard.hidden = false;
       bestCard.dataset.cmd = best.cmd;
       const active = normCmd(best.cmd) === normCmd(state.strategyCmd);
@@ -225,6 +225,14 @@
 
   const latencyText = value => Number.isFinite(value) ? ` · ${value} мс` : '';
 
+  function bestDetails(score, total, reachable, latency, attemptScore, verification) {
+    const units = attemptScore ? `Успешных попыток ${score}/${total}` : `HTTP 2xx · ${score}/${total} · ответили ${reachable ?? score}`;
+    const status = verification === 'confirmed' ? ' · подтверждено'
+      : verification === 'not_confirmed' ? ' · не подтверждено'
+      : attemptScore && total === 1 ? ' · один замер' : '';
+    return units + latencyText(latency) + status;
+  }
+
   function showBest(score, total) {
     const board = $('bestScore');
     const done = Math.max(0, Number(total) || 0);
@@ -235,8 +243,16 @@
     if (state.theme === 'orbit' && dots) {
       const lit = Math.round(ok * dots / done);
       ring = '<svg class="result-orbit" aria-hidden="true" viewBox="0 0 160 160">';
-      for (let i = 0; i < dots; i++) {
-        ring += `<circle cx="80" cy="7" r="${Math.min(5, 190 / dots)}" transform="rotate(${360 * i / dots} 80 80)" fill="var(--${i < lit ? 'accent' : 'muted'})" opacity="${i < lit ? 1 : .32}"/>`;
+      if (dots < 7) {
+        const length = 2 * Math.PI * 72;
+        const arc = length / dots - (dots > 1 ? 9 : 0);
+        for (let i = 0; i < dots; i++) {
+          ring += `<circle cx="80" cy="80" r="72" fill="none" stroke="var(--${i < lit ? 'accent' : 'muted'})" stroke-width="6" stroke-linecap="round" stroke-dasharray="${arc} ${length}" transform="rotate(${360 * i / dots - 90} 80 80)" opacity="${i < lit ? 1 : .32}"/>`;
+        }
+      } else {
+        for (let i = 0; i < dots; i++) {
+          ring += `<circle cx="80" cy="7" r="${Math.min(5, 190 / dots)}" transform="rotate(${360 * i / dots} 80 80)" fill="var(--${i < lit ? 'accent' : 'muted'})" opacity="${i < lit ? 1 : .32}"/>`;
+        }
       }
       ring += '</svg>';
     }
@@ -264,7 +280,7 @@
         done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
         tested: done > 0 || !!l.total,
-        latency: l.latency, reliable: l.reliable, cost: l.cost,
+        latency: l.latency, reliable: l.reliable, cost: l.cost, verification: l.verification, attemptScore: l.attemptScore,
         running: !!l.total && !l.completed
       });
     });
@@ -279,7 +295,7 @@
       items.push({
         name: '', cmd: l.cmd, score: l.success || 0, total: l.total, done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
-        tested: true, latency: l.latency, reliable: l.reliable, cost: l.cost, running: !!l.total && !l.completed
+        tested: true, latency: l.latency, reliable: l.reliable, cost: l.cost, verification: l.verification, attemptScore: l.attemptScore, running: !!l.total && !l.completed
       });
     });
 
@@ -295,12 +311,15 @@
     const best = (state.best && state.best.total > 0) ? state.best : null;
     if (best) {
       showBest(best.score, best.total);
-      $('bestSub').textContent = `HTTP 2xx · ${best.score}/${best.total} · ответили ${best.reachable ?? best.score}` + latencyText(best.latency);
+      $('bestSub').textContent = bestDetails(best.score, best.total, best.reachable, best.latency, best.attemptScore, best.verification);
     } else {
       showBest(0, 0);
       $('bestSub').textContent = 'проверка ещё не запускалась';
     }
 
+    const count = Number(state.recheckCount) || 0;
+    $('recheckBest').hidden = count === 0 || !!tuneState?.running;
+    $('recheckBest').textContent = `Перепроверить лучшие (${count}) · по 3 запроса`;
     $('checkTargets').textContent = (state.targets || 'Цели проверки') + '  ›';
     $('checkTargets').disabled = !!(tuneState && tuneState.running);
     const markup = items.length ? items.map((s, index) => {
@@ -308,7 +327,7 @@
       const tested = !!s.tested;
       const done = Number(s.done || 0);
       const denom = done || Number(s.total || 0);
-      const pct = denom > 0 ? Math.round(Number(s.score || 0) * 100 / denom) : 0;
+      const pct = denom > 0 ? Math.floor(Number(s.score || 0) * 100 / denom) : 0;
       const running = !!s.running && !done;
       const tone = !tested ? 'none' : pct >= 90 ? 'good' : pct >= 50 ? 'mid' : 'bad';
       return `
@@ -322,8 +341,10 @@
         </span>
         <span class="strategy-metric">
           <span class="strategy-score ${tone}">${tested && denom > 0 ? pct + '%' : (running ? 'Проверяется' : '—')}</span>
-          <span>${active ? 'Активна' : tested && denom > 0 ? Number(s.score || 0) + '/' + denom : 'Нет результата'}</span>
+          ${active ? '<span>Активна</span>' : !s.attemptScore ? `<span>${tested && denom > 0 ? Number(s.score || 0) + '/' + denom : 'Нет результата'}</span>` : ''}
+          ${s.attemptScore && denom > 0 ? `<span>Попытки ${Number(s.score || 0)}/${denom}</span>` : ''}
           ${typeof s.latency === 'number' ? `<span>${s.latency} мс</span>` : ''}
+          ${s.verification === 'confirmed' ? '<span>✓ Подтверждено</span>' : ''}
         </span>
         <span class="seg" aria-hidden="true"><i style="--p:${tested ? pct : 0}"></i></span>
       </button>`;
@@ -500,6 +521,7 @@
     const checked = list.filter(s => (s.done || 0) > 0).length;
 
     $('inlineStart').disabled = running;
+    $('recheckBest').hidden = running || !(state.recheckCount > 0);
     $('tiktokStart').disabled = running;
     $('inlineStop').disabled = !running;
     $('inlineStop').textContent = t.stopping ? 'Стоп…' : 'Стоп';
@@ -520,7 +542,7 @@
       $('bestSub').textContent = Math.round(live.pct) + '% HTTP 2xx · идёт проверка';
     } else if (t.bestTotal) {
       showBest(t.bestScore, t.bestTotal);
-      $('bestSub').textContent = `HTTP 2xx · ${t.bestScore}/${t.bestTotal} · ответили ${t.bestReachable}` + latencyText(t.bestLatency);
+      $('bestSub').textContent = bestDetails(t.bestScore, t.bestTotal, t.bestReachable, t.bestLatency, t.bestAttemptScore, t.bestVerification);
     } else if (running) {
       $('bestSub').textContent = 'идёт проверка · проверено стратегий: ' + checked;
     }
@@ -930,6 +952,7 @@
   $('tiktokStart').addEventListener('click', () => {
     call('startTikTokTune');
   });
+  $('recheckBest').addEventListener('click', () => call('recheckBest'));
   $('copyTestLog').addEventListener('click', () => call('copyTestLog'));
 
   $('inlineStart').addEventListener('click', () => {
@@ -990,12 +1013,13 @@
       $('cmdInput').value = text;
     },
     tune: (raw) => {
+      const previouslyLoaded = tuneState?.loaded;
       try { tuneState = typeof raw === 'string' ? JSON.parse(raw) : raw; }
       catch (e) { console.error(e); return; }
       const runningNow = !!tuneState.running;
       // Once the run finishes, pull the saved state so the picker shows the
       // final percentages and the winning strategy without a manual refresh.
-      if (wasTuning && !runningNow) setTimeout(refresh, 150);
+      if (!runningNow && (wasTuning || (tuneState.loaded && !previouslyLoaded))) setTimeout(refresh, 150);
       wasTuning = runningNow;
       if (tuneQueued || (tab !== 'strategies' && tab !== 'tune')) return;
       tuneQueued = true;

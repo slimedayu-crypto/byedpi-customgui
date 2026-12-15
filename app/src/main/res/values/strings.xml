@@ -364,4 +364,10 @@
     <string name="test_interrupted">Проверка прервана</string>
     <string name="ipv6_enabled_info">IPv4 и IPv6. Для доменов приоритет у IPv4.</string>
     <string name="ipv6_disabled_info">Только IPv4 для VPN, прокси и проверки стратегий.</string>
+    <string name="recheck_best">"Перепроверить лучшие (%1$d) · по 3 запроса"</string>
+    <string name="attempts_label">Успешные попытки</string>
+    <string name="attempts_summary">"Успешно %1$d/%2$d попыток"</string>
+    <string name="repeat_pass">" · подтверждено"</string>
+    <string name="repeat_fail">" · не подтверждено"</string>
+    <string name="one_sample">" · один замер"</string>
 </resources>

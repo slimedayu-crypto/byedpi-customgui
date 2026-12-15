@@ -254,4 +254,10 @@
     <string name="nav_strategies">Стратегиялар</string>
     <string name="nav_apps">Қолданбалар</string>
     <string name="nav_settings">Параметрлер</string>
+    <string name="recheck_best">"Үздіктерін қайта тексеру (%1$d) · 3 сұраудан"</string>
+    <string name="attempts_label">"Сәтті әрекеттер"</string>
+    <string name="attempts_summary">"Сәтті әрекеттер %1$d/%2$d"</string>
+    <string name="repeat_pass">" · расталды"</string>
+    <string name="repeat_fail">" · расталмады"</string>
+    <string name="one_sample">" · бір өлшем"</string>
 </resources>

@@ -369,4 +369,10 @@
     <string name="test_interrupted">Test interrupted</string>
     <string name="ipv6_enabled_info">IPv4 and IPv6. Prefer IPv4 for domain names.</string>
     <string name="ipv6_disabled_info">IPv4 only for VPN, proxy and strategy checks.</string>
+    <string name="recheck_best">"Retest top %1$d · 3 requests each"</string>
+    <string name="attempts_label">Successful attempts</string>
+    <string name="attempts_summary">"Successes %1$d/%2$d"</string>
+    <string name="repeat_pass">" · confirmed"</string>
+    <string name="repeat_fail">" · not confirmed"</string>
+    <string name="one_sample">" · one sample"</string>
 </resources>

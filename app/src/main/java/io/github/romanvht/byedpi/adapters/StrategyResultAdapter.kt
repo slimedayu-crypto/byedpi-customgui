@@ -90,8 +90,8 @@ class StrategyResultAdapter(
                 holder.progressTextView.text = progressText(strategy)
             } else {
                 holder.progressBar.isIndeterminate = false
-                holder.progressBar.max = strategy.totalRequests
-                holder.progressBar.progress = strategy.successfulSites
+                holder.progressBar.max = strategy.displayTotal
+                holder.progressBar.progress = strategy.displayScore
                 holder.progressTextView.text = progressText(strategy)
             }
         } else {
@@ -129,11 +129,11 @@ class StrategyResultAdapter(
         }
 
         holder.scoreTextView.isVisible = true
-        val percent = strategy.verifiedPercentage
+        val percent = strategy.displayPercent
         holder.scoreTextView.text = when {
             isTesting && !strategy.isCompleted && strategy.siteResults.isEmpty() -> "…"
             strategy.confirmed -> "✓ $percent%"
-            style == "metro" || style == "gauge" -> "${strategy.successfulSites}/${strategy.totalRequests}"
+            style == "metro" || style == "gauge" -> "${strategy.displayScore}/${strategy.displayTotal}"
             else -> "$percent%"
         }
 
@@ -176,8 +176,8 @@ class StrategyResultAdapter(
                     holder.progressTextView.text = progressText(strategy)
                 } else {
                     holder.progressBar.isIndeterminate = false
-                    holder.progressBar.max = strategy.totalRequests
-                    holder.progressBar.progress = strategy.successfulSites
+                    holder.progressBar.max = strategy.displayTotal
+                    holder.progressBar.progress = strategy.displayScore
                     holder.progressTextView.text = progressText(strategy)
                 }
             }
@@ -223,7 +223,9 @@ class StrategyResultAdapter(
     }
 
     private fun progressText(strategy: StrategyResult): String {
-        val base = "${strategy.successfulSites}/${strategy.totalRequests}" +
+        val base = (if (strategy.usesAttemptScore) {
+            context.getString(R.string.attempts_summary, strategy.successfulAttempts, strategy.attemptCount)
+        } else "${strategy.successfulSites}/${strategy.totalRequests}") +
             (strategy.responseLatencyMs?.let { " · " + context.getString(R.string.app_check_latency, it) } ?: "")
         val apps = strategy.appList
         if (apps.isEmpty()) return base

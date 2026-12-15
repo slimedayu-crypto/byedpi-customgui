@@ -92,7 +92,13 @@ class TestActivity : BaseActivity() {
         val targets = findViewById<TextView>(R.id.checkTargets)
         fun updateTargets() { targets.text = CheckTargets.read(this).summary() }
         updateTargets()
-        targets.setOnClickListener { chooseTargets { updateTargets() } }
+        targets.setOnClickListener {
+            chooseTargets {
+                updateTargets()
+                renderRecheck()
+            }
+        }
+        findViewById<MaterialButton>(R.id.recheckBest).setOnClickListener { TestService.recheck(this) }
         startStopButton.setOnClickListener {
             val current = TestService.state.value
             when {
@@ -151,7 +157,16 @@ class TestActivity : BaseActivity() {
         }
     }
 
+    private fun renderRecheck() {
+        val count = TestService.recheckCount(this)
+        findViewById<MaterialButton>(R.id.recheckBest).apply {
+            visibility = if (count > 0) View.VISIBLE else View.GONE
+            if (count > 0) text = getString(R.string.recheck_best, count)
+        }
+    }
+
     private fun renderState(state: TestState) {
+        renderRecheck()
         startStopButton.setText(when {
             state.isStopping -> R.string.test_stopping
             state.isRunning -> R.string.test_stop
@@ -186,17 +201,21 @@ class TestActivity : BaseActivity() {
             .maxWithOrNull(StrategyResult.qualityOrder)
         summaryTextView.visibility = if (!state.isRunning && best != null) View.VISIBLE else View.GONE
         if (best != null) {
-            summaryTextView.text = getString(
-                R.string.test_best_short,
-                best.successfulSites,
-                best.totalRequests,
-                best.verifiedPercentage
-            ) + (best.responseLatencyMs?.let { " · " + getString(R.string.app_check_latency, it) } ?: "") +
-                " · Ответили: ${best.successCount}" + if (best.appList.isNotEmpty()) {
-                val appsOk = best.appList.count { it.status != AppCheckStatus.FAILED }
-                getString(R.string.test_best_apps, appsOk, best.appList.size)
-            } else {
-                ""
+            summaryTextView.text = buildString {
+                append(getString(R.string.test_best_short, best.displayScore, best.displayTotal, best.displayPercent))
+                best.responseLatencyMs?.let { append(" · ").append(getString(R.string.app_check_latency, it)) }
+                appendLine()
+                if (best.usesAttemptScore) append(getString(R.string.attempts_label))
+                else append(getString(R.string.attempts_summary, best.successfulAttempts, best.attemptCount))
+                when {
+                    best.confirmed -> append(getString(R.string.repeat_pass))
+                    best.verificationAttempted -> append(getString(R.string.repeat_fail))
+                    best.attemptCount == 1 -> append(getString(R.string.one_sample))
+                }
+                if (best.appList.isNotEmpty()) {
+                    val appsOk = best.appList.count { it.status != AppCheckStatus.FAILED }
+                    append(getString(R.string.test_best_apps, appsOk, best.appList.size))
+                }
             }
         }
 
@@ -225,6 +244,8 @@ class TestActivity : BaseActivity() {
                     strategy.siteResults.clear()
                     strategy.siteResults.addAll(value.siteResults)
                     strategy.confirmed = value.confirmed
+                    strategy.verificationAttempted = value.verificationAttempted
+                    strategy.timeoutSec = value.timeoutSec
                     strategy.controlResult = value.controlResult
                     strategy.engineError = value.engineError
                     strategy.appPoints = value.appPoints

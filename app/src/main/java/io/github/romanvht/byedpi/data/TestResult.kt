@@ -41,6 +41,11 @@ data class StrategyResult(
     var confirmed: Boolean = false,
     var engineError: String? = null,
     var controlResult: SiteResult? = null,
+    var verificationAttempted: Boolean = false,
+    val checkMode: String? = null,
+    val ipv6Enabled: Boolean? = null,
+    val networkType: String? = null,
+    var timeoutSec: Long? = null,
 ) {
     val successPercentage: Int
         get() = if (totalRequests > 0) (successCount * 100) / totalRequests else 0
@@ -70,18 +75,18 @@ data class StrategyResult(
                 (SITE_WEIGHT + APP_WEIGHT)
         } else successfulSitePercentage
 
-    // Only completed 2xx samples count. Older logs also stored timings for 403s.
-    private val timings: List<Long>
-        get() = siteResults.mapNotNull { site ->
-            val valid = site.successfulResponses?.let { it > 0 } ?: (site.httpStatus in 200..299)
-            site.responseLatencyMs?.takeIf { valid && it >= 0 }
+    val responseLatencyMs: Long?
+        get() = siteResults.mapNotNull { it.successfulMedianMs }.medianMs()
+
+    // A median per site hides spikes when a single target is checked repeatedly.
+    // Legacy results contain only the median, so retain it as one sample.
+    val latencySamples: List<Long>
+        get() = siteResults.flatMap { site ->
+            site.headerSamplesMs ?: listOfNotNull(site.successfulMedianMs)
         }
 
-    val responseLatencyMs: Long?
-        get() = timings.medianMs()
-
     val p90LatencyMs: Long?
-        get() = timings.sorted().let { it.getOrNull((it.size * 9 + 9) / 10 - 1) }
+        get() = latencySamples.sorted().let { it.getOrNull((it.size * 9 + 9) / 10 - 1) }
 
     /** Penalize slow outliers without letting one unusually slow site decide everything. */
     val latencyCostMs: Long?
@@ -90,12 +95,30 @@ data class StrategyResult(
             return median + ((p90LatencyMs ?: median) - median) / 4
         }
 
+    val attemptCount: Int get() = siteResults.sumOf { it.attemptCount }
+    val successfulAttempts: Int get() = siteResults.sumOf { it.httpSuccesses }
+
     val reliablePercentage: Int
         get() {
             if (siteResults.isEmpty()) return successfulSitePercentage
-            val attempts = siteResults.sumOf { maxOf(it.totalCount, it.attempts?.size ?: 0) }
-            if (attempts == 0) return 0
-            return siteResults.sumOf { it.successfulResponses ?: it.successCount } * 100 / attempts
+            val attempts = attemptCount
+            return if (attempts > 0) successfulAttempts * 100 / attempts else 0
+        }
+
+    // A single reachable URL can still have multiple failed requests.
+    // Keep domain coverage for multi-site and app-weighted comparisons.
+    val usesAttemptScore: Boolean get() = totalRequests == 1 && appMaxPoints == 0 && attemptCount > 0
+    val displayScore: Int get() = if (usesAttemptScore) successfulAttempts else successfulSites
+    val displayTotal: Int get() = if (usesAttemptScore) attemptCount else totalRequests
+    val displayPercent: Int get() = if (usesAttemptScore) reliablePercentage else verifiedPercentage
+
+    val verificationStatus: String
+        get() = when {
+            confirmed -> "confirmed"
+            verificationAttempted && !isCompleted -> "checking"
+            verificationAttempted -> "not_confirmed"
+            checkMode == null -> "unknown"
+            else -> "not_checked"
         }
 
     val appList: List<AppCheckResult>
@@ -134,4 +157,11 @@ data class SiteResult(
     val successfulResponses: Int? = null,
     val transportError: String? = null,
     val attempts: List<String>? = null,
-)
+    val headerSamplesMs: List<Long>? = null,
+    val attemptDurationsMs: List<Long>? = null,
+) {
+    val attemptCount: Int get() = attempts?.size ?: totalCount
+    // Older logs also stored timings for 403s.
+    val successfulMedianMs: Long? get() = responseLatencyMs?.takeIf { it >= 0 && httpSuccesses > 0 }
+    val httpSuccesses: Int get() = successfulResponses ?: if (httpStatus in 200..299) successCount else 0
+}

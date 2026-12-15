@@ -38,6 +38,7 @@ class TestService : Service() {
         private const val CHANNEL = "Proxy test"
         private const val RESULTS_FILE = "proxy_test_results.json"
         private const val NOTIFICATION_ID = 4
+        private const val EXTRA_RECHECK = "recheck_selected"
         // Auto tune checks whitelisted apps through every candidate. Bounds keep the run
         // predictable on slow networks while covering the apps the user actually uses.
         private const val MAX_AUTO_APPS = 8
@@ -76,7 +77,24 @@ class TestService : Service() {
             begin(context, auto = false, resume = mode.takeIf { status == AppStatus.Running }, tiktok = true)
         }
 
-        private fun begin(context: Context, auto: Boolean, resume: Mode?, tiktok: Boolean = false) {
+        fun recheckCount(context: Context): Int {
+            val current = state.value
+            if (current.isRunning || current.strategies.isEmpty()) return 0
+            return RecheckPlan.create(CheckTargets.read(context), current.strategies)?.commands?.size ?: 0
+        }
+
+        fun recheck(context: Context) {
+            if (ServiceManager.connectionPending.value || recheckCount(context) == 0) {
+                Toast.makeText(context, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val (status, mode) = appStatus
+            begin(context, auto = false, resume = mode.takeIf { status == AppStatus.Running }, recheck = true)
+        }
+
+        private fun begin(
+            context: Context, auto: Boolean, resume: Mode?, tiktok: Boolean = false, recheck: Boolean = false
+        ) {
             if (isRunning) return
             autoRun = auto
             tiktokRun = tiktok
@@ -92,7 +110,9 @@ class TestService : Service() {
                 wasInterrupted = false,
             )
             try {
-                ContextCompat.startForegroundService(context, Intent(context, TestService::class.java).setAction(START_ACTION))
+                val intent = Intent(context, TestService::class.java).setAction(START_ACTION)
+                    .putExtra(EXTRA_RECHECK, recheck)
+                ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
                 mutableState.value = previous.copy(failed = true)
                 Log.e(TAG, "Failed to start proxy tests", e)
@@ -169,7 +189,7 @@ class TestService : Service() {
                         stopForeground(true)
                         stopSelfResult(startId)
                     } else if (testJob == null) {
-                        startTesting()
+                        startTesting(intent.getBooleanExtra(EXTRA_RECHECK, false))
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to show proxy test notification", e)
@@ -197,7 +217,7 @@ class TestService : Service() {
         super.onDestroy()
     }
 
-    private fun startTesting() {
+    private fun startTesting(recheck: Boolean) {
         val previous = state.value.copy(isRunning = false, isStopping = false)
         testJob = scope.launch(start = CoroutineStart.LAZY) {
             val testingJob = coroutineContext.job
@@ -235,7 +255,13 @@ class TestService : Service() {
                 if (state.value.isStopping) {
                     throw CancellationException("Proxy test stopped")
                 }
-                val options = withContext(Dispatchers.IO) { loadSettings(auto, tiktok) }
+                val options = withContext(Dispatchers.IO) {
+                    val plan = if (recheck) {
+                        require(!auto && !tiktok)
+                        requireNotNull(RecheckPlan.create(CheckTargets.read(this@TestService), previous.strategies))
+                    } else null
+                    loadSettings(auto, tiktok, plan)
+                }
                 settings = options
                 if (options.sites.isEmpty()) {
                     Toast.makeText(this@TestService, R.string.test_settings_domain_empty, Toast.LENGTH_LONG).show()
@@ -245,7 +271,17 @@ class TestService : Service() {
                 originalNetwork = AutoTuneUtils.physicalNetwork(this@TestService)
                 networkKey = AutoTuneUtils.networkKey(this@TestService)
                 if (auto || tiktok) requireNotNull(originalNetwork) { "No validated physical network" }
-                strategies.addAll(options.commands.map { StrategyResult(command = it) })
+                val modeLabel = when {
+                    options.recheck -> "recheck"
+                    auto -> "auto"
+                    tiktok -> "tiktok"
+                    options.quick -> "quick"
+                    else -> "manual"
+                }
+                strategies.addAll(options.commands.map {
+                    StrategyResult(command = it, checkMode = modeLabel, ipv6Enabled = options.ipv6,
+                        networkType = networkKey.substringBefore(':'), timeoutSec = options.requestTimeout)
+                })
                 prepared = true
                 getPreferences().edit(commit = true) { putBoolean("is_test_running", true) }
                 publish(strategies, 0)
@@ -261,6 +297,7 @@ class TestService : Service() {
                     ensureActive()
                     currentStrategy = strategy
                     strategy.totalRequests = options.sites.size
+                    strategy.verificationAttempted = options.recheck
                     publish(strategies, index + 1)
                     val configuration = configurations[index].getOrNull()
                     if (configuration == null || !checkStrategy(strategy, strategies, configuration, options)) {
@@ -268,6 +305,7 @@ class TestService : Service() {
                         if (strategy.siteResults.isEmpty()) resetStrategyResult(strategy, options)
                     }
                     strategy.isCompleted = true
+                    if (options.recheck) strategy.confirmed = RecheckPlan.confirmed(strategy)
                     publish(strategies)
                     saveResults(strategies)
                     check(stopEngine()) { "Unable to stop test proxy" }
@@ -380,7 +418,7 @@ class TestService : Service() {
                         requestsCount = settings.requestsCount,
                         requestTimeout = settings.requestTimeout,
                         concurrentRequests = settings.requestLimit,
-                        retrySingleFailure = !settings.tiktok && !settings.quick,
+                        retrySingleFailure = !settings.tiktok && !settings.quick && !settings.recheck,
                         onSiteChecked = { result ->
                             withContext(Dispatchers.Main.immediate) {
                                 // One point per reachable site keeps the score comparable
@@ -505,16 +543,18 @@ class TestService : Service() {
         }
     }
 
-    private fun loadSettings(auto: Boolean, tiktok: Boolean): TestSettings {
+    private fun loadSettings(auto: Boolean, tiktok: Boolean, plan: RecheckPlan?): TestSettings {
         val prefs = getPreferences()
         val userCommands = prefs.getBoolean("byedpi_proxytest_usercommands", false)
         val sniValue = prefs.getStringNotNull("byedpi_proxytest_sni", "google.com")
-        val content = if (userCommands) prefs.getStringNotNull("byedpi_proxytest_commands", "")
+        val content = if (plan != null) ""
+        else if (userCommands) prefs.getStringNotNull("byedpi_proxytest_commands", "")
         else assets.open("proxytest_strategies.list").bufferedReader().use { it.readText() }
         val lines = content.replace("{sni}", "\"${sniValue}\"").lines().map { it.trim() }.filter { it.isNotEmpty() }
         val targets = if (tiktok) CheckTargets(emptyList(), emptyList()) else CheckTargets.read(this)
-        val quick = targets.quick && !auto && !tiktok
+        val quick = plan == null && targets.quick && !auto && !tiktok
         val commands = when {
+            plan != null -> plan.commands
             auto || tiktok -> AutoTuneUtils.candidates(this, lines)
             quick && !userCommands -> AutoTuneUtils.candidates(this, lines).take(6)
             quick -> lines.distinct().take(6)
@@ -524,10 +564,10 @@ class TestService : Service() {
         val port = prefs.getIntStringNotNull("byedpi_proxy_port", 1080)
         val delaySec = prefs.getIntStringNotNull("byedpi_proxytest_delay", 0).coerceAtLeast(0)
         val requestsCount = prefs.getIntStringNotNull("byedpi_proxytest_requests", 1).coerceAtLeast(1)
-        val requestTimeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceAtLeast(1)
+        val requestTimeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceIn(1L, 60L)
         val requestLimit = prefs.getIntStringNotNull("byedpi_proxytest_limit", 20).coerceAtLeast(1)
-        if (targets.urls.isEmpty() && !tiktok) DomainListUtils.syncLists(this)
-        val sites = if (targets.urls.isNotEmpty()) targets.urls else if (tiktok) {
+        if (plan == null && targets.urls.isEmpty() && !tiktok) DomainListUtils.syncLists(this)
+        val sites = plan?.sites ?: if (targets.urls.isNotEmpty()) targets.urls else if (tiktok) {
             assets.open("proxytest_tiktok.sites").bufferedReader().useLines { lines ->
                 lines.map(String::trim).filter { it.isNotEmpty() }.distinct().toList()
             }
@@ -543,10 +583,14 @@ class TestService : Service() {
         return TestSettings(
             if (auto && targets.urls.isEmpty()) AutoTuneUtils.sampleSites(sites) else sites,
             commands, host, port, delaySec.coerceAtMost(30),
-            if (auto || tiktok || quick) 1 else requestsCount.coerceAtMost(20),
+            when {
+                plan != null -> RecheckPlan.REQUESTS
+                auto || tiktok || quick -> 1
+                else -> requestsCount.coerceAtMost(20)
+            },
             if (tiktok) 7L else requestTimeout,
             if (tiktok) 2 else requestLimit.coerceAtMost(if (auto) 8 else 50),
-            appPackages, tiktok, quick, ipv6 = prefs.getBoolean("ipv6_enable", false),
+            appPackages, tiktok, quick, ipv6 = prefs.getBoolean("ipv6_enable", false), recheck = plan != null,
         )
     }
 
@@ -565,7 +609,7 @@ class TestService : Service() {
         strategy.successCount = 0
         strategy.currentProgress = 0
         strategy.siteResults.clear()
-        strategy.siteResults.addAll(settings.sites.map { SiteResult(it, 0, settings.requestsCount) })
+        strategy.siteResults.addAll(settings.sites.map { SiteResult(it, 0, settings.requestsCount, attempts = emptyList()) })
         strategy.clearAppResults()
         strategy.appPoints = 0
         strategy.appMaxPoints = 0
@@ -590,6 +634,8 @@ class TestService : Service() {
             requestsCount = maxOf(2, settings.requestsCount),
             requestTimeout = if (settings.tiktok) 12L else settings.requestTimeout,
         )
+        best.verificationAttempted = true
+        best.timeoutSec = verifySettings.requestTimeout
         val firstScore = best.verifiedPercentage
         best.controlResult = null
         resetStrategyResult(best, verifySettings)

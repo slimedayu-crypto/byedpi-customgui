@@ -429,6 +429,7 @@ class WebUiActivity : AppCompatActivity() {
             val (host, port) = prefs.getProxyIpAndPort()
             put("proxy", if (host.contains(':')) "[$host]:$port" else "$host:$port")
             put("targets", CheckTargets.read(this@WebUiActivity).summary())
+            put("recheckCount", TestService.recheckCount(this@WebUiActivity))
             put("network", networkLabel)
             put("strategyCmd", cmd)
             put("command", cmd)
@@ -448,11 +449,11 @@ class WebUiActivity : AppCompatActivity() {
             put("strategies", JSONArray().apply {
                 allCommands.forEach { pair ->
                     val r = resultByCmd[normCmd(pair.first)]
-                    val score = r?.successfulSites ?: 0
-                    val total = r?.totalRequests ?: 0
+                    val score = r?.displayScore ?: 0
+                    val total = r?.displayTotal ?: 0
                     val done = when {
                         r == null -> 0
-                        r.isCompleted -> r.totalRequests
+                        r.isCompleted || r.usesAttemptScore -> r.displayTotal
                         else -> r.currentProgress
                     }
                     put(JSONObject().apply {
@@ -465,6 +466,8 @@ class WebUiActivity : AppCompatActivity() {
                         put("latency", r?.responseLatencyMs)
                         put("reliable", r?.reliablePercentage)
                         put("cost", r?.latencyCostMs)
+                        put("verification", r?.verificationStatus)
+                        put("attemptScore", r?.usesAttemptScore == true)
                         put("tested", r != null)
                         put("completed", r?.isCompleted == true)
                     })
@@ -472,9 +475,11 @@ class WebUiActivity : AppCompatActivity() {
             })
             put("best", JSONObject().apply {
                 put("cmd", bestResult?.command.orEmpty())
-                put("score", bestResult?.successfulSites ?: 0)
-                put("total", bestResult?.totalRequests ?: 0)
-                put("percent", bestResult?.successfulSitePercentage ?: 0)
+                put("score", bestResult?.displayScore ?: 0)
+                put("total", bestResult?.displayTotal ?: 0)
+                put("percent", bestResult?.displayPercent ?: 0)
+                put("attemptScore", bestResult?.usesAttemptScore == true)
+                put("verification", bestResult?.verificationStatus)
                 put("reachable", bestResult?.successCount ?: 0)
                 put("latency", bestResult?.responseLatencyMs)
             })
@@ -525,22 +530,26 @@ class WebUiActivity : AppCompatActivity() {
             put("current", state.currentStrategy)
             put("total", state.strategies.size)
             put("bestCommand", best?.command.orEmpty())
-            put("bestScore", best?.successfulSites ?: 0)
-            put("bestTotal", best?.totalRequests ?: 0)
+            put("bestScore", best?.displayScore ?: 0)
+            put("bestTotal", best?.displayTotal ?: 0)
             put("bestReachable", best?.successCount ?: 0)
             put("bestLatency", best?.responseLatencyMs)
+            put("bestVerification", best?.verificationStatus)
+            put("bestAttemptScore", best?.usesAttemptScore == true)
             put("strategies", JSONArray().apply {
                 state.strategies.forEach { result ->
                     val done = when {
-                        result.isCompleted -> result.totalRequests
+                        result.isCompleted || result.usesAttemptScore -> result.displayTotal
                         else -> result.currentProgress
                     }
                     put(JSONObject().apply {
                         put("cmd", result.command)
-                        put("success", result.successfulSites)
-                        put("total", result.totalRequests)
+                        put("success", result.displayScore)
+                        put("total", result.displayTotal)
                         put("done", done)
-                        put("percent", if (done > 0) result.successfulSites * 100 / done else 0)
+                        put("percent", if (done > 0) result.displayScore * 100 / done else 0)
+                        put("attemptScore", result.usesAttemptScore)
+                        put("verification", result.verificationStatus)
                         put("completed", result.isCompleted)
                         put("progress", result.currentProgress)
                         put("latency", result.responseLatencyMs)
@@ -598,6 +607,7 @@ class WebUiActivity : AppCompatActivity() {
                     "requestIcons" -> requestIcons(a)
                     "setApps" -> setApps(a, b)
                     "startTune" -> startTune()
+                    "recheckBest" -> runOnUiThread { TestService.recheck(this@WebUiActivity) }
                     "startTikTokTune" -> startTikTokTune()
                     "copyTestLog" -> copyTestLog()
                     "stopTune" -> stopTune()

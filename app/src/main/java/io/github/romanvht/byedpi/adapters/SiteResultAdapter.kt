@@ -45,9 +45,8 @@ class SiteResultAdapter : RecyclerView.Adapter<SiteResultAdapter.SiteViewHolder>
         appRows.forEach { rows.add(Row(it.first, it.second)) }
         newSites.forEach { site ->
             val value = listOfNotNull(
-                "${site.successCount}/${site.totalCount}",
-                site.httpStatus?.let { "HTTP $it" },
-                site.transportError,
+                "${site.httpSuccesses}/${site.attemptCount} 2xx",
+                if (site.attemptCount <= 1) site.transportError ?: site.httpStatus?.let { "HTTP $it" } else null,
                 site.responseLatencyMs?.let { "$it ms" },
             )
             rows.add(Row(site.site, value.joinToString(" · ")))

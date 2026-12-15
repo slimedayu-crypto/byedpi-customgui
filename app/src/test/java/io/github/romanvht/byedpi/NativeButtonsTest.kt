@@ -3,6 +3,11 @@ package io.github.romanvht.byedpi
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ListView
+import android.widget.TextView
+import io.github.romanvht.byedpi.data.SiteResult
+import io.github.romanvht.byedpi.data.StrategyResult
+import io.github.romanvht.byedpi.data.TestState
+import io.github.romanvht.byedpi.utility.CheckTargets
 import androidx.preference.SwitchPreference
 import io.github.romanvht.byedpi.fragments.MainSettingsFragment
 import io.github.romanvht.byedpi.activities.MainActivity
@@ -32,12 +37,13 @@ class NativeButtonsTest {
     // Robolectric records the foreground-service intent but never runs the service's
     // finally block. Restore the process-wide state between simulated activities.
     @org.junit.After
+    fun restoreServiceState() = setTestState(TestState())
+
     @Suppress("UNCHECKED_CAST")
-    fun restoreServiceState() {
+    private fun setTestState(state: TestState) {
         val field = TestService::class.java.getDeclaredField("mutableState")
         field.isAccessible = true
-        (field.get(null) as kotlinx.coroutines.flow.MutableStateFlow<io.github.romanvht.byedpi.data.TestState>).value =
-            io.github.romanvht.byedpi.data.TestState()
+        (field.get(null) as kotlinx.coroutines.flow.MutableStateFlow<TestState>).value = state
     }
 
     @Test fun doubleTapNavigatesOnlyOnceAndBackKeepsHomeSelected() {
@@ -132,6 +138,31 @@ class NativeButtonsTest {
         toggle.performClick()
         assertEquals(before, toggle.isChecked)
         assertEquals(before, prefs.getBoolean("ipv6_enable", false))
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun recheckOnlyUsesSuccessfulSavedResultsOnTheSameTargets() {
+        val app = RuntimeEnvironment.getApplication()
+        val targets = CheckTargets.parse("example.org", emptyList())
+        targets.save(app)
+        val raw = SiteResult(targets.urls.single(), 1, 1, 200, 732, 1,
+            attempts = listOf("TIMEOUT_RESPONSE", "HTTP 200"))
+        val row = StrategyResult("-s1", 1, 1, 1, true, mutableListOf(raw))
+        setTestState(TestState(isLoaded = true, strategies = listOf(row)))
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val activity = controller.get()
+        val summary = activity.findViewById<TextView>(R.id.summaryTextView).text.toString()
+        assertTrue(summary, summary.contains("1/2") && summary.contains("50%"))
+        val button = activity.findViewById<View>(R.id.recheckBest)
+        assertEquals(View.VISIBLE, button.visibility)
+        val command = prefs.getCmdArgs()
+        button.performClick()
+        assertTrue(TestService.isRunning)
+        val intent = shadowOf(app).nextStartedService
+        assertEquals(TestService::class.java.name, intent.component?.className)
+        assertTrue(intent.getBooleanExtra("recheck_selected", false))
+        assertEquals(command, prefs.getCmdArgs())
+        assertEquals(0, TestService.recheckCount(app))
         controller.pause().stop().destroy()
     }
 
