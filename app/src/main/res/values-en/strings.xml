@@ -367,4 +367,6 @@
     <string name="power_starting">Connecting…</string>
     <string name="test_stopping">Stopping…</string>
     <string name="test_interrupted">Test interrupted</string>
+    <string name="ipv6_enabled_info">IPv4 and IPv6. Prefer IPv4 for domain names.</string>
+    <string name="ipv6_disabled_info">IPv4 only for VPN, proxy and strategy checks.</string>
 </resources>

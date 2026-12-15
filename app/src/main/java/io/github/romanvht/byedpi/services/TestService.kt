@@ -253,7 +253,7 @@ class TestService : Service() {
                 ServiceManager.waitStop()
                 val configurations = withContext(Dispatchers.IO) {
                     options.commands.map { command ->
-                        runCatching { testConfiguration(this@TestService, command, options.host, options.port) }
+                        runCatching { testConfiguration(this@TestService, command, options.host, options.port, options.ipv6) }
                     }
                 }
 
@@ -546,7 +546,7 @@ class TestService : Service() {
             if (auto || tiktok || quick) 1 else requestsCount.coerceAtMost(20),
             if (tiktok) 7L else requestTimeout,
             if (tiktok) 2 else requestLimit.coerceAtMost(if (auto) 8 else 50),
-            appPackages, tiktok, quick,
+            appPackages, tiktok, quick, ipv6 = prefs.getBoolean("ipv6_enable", false),
         )
     }
 
@@ -580,7 +580,7 @@ class TestService : Service() {
     ): Boolean {
 
         val configuration = try {
-            testConfiguration(this, best.command, settings.host, settings.port)
+            testConfiguration(this, best.command, settings.host, settings.port, settings.ipv6)
         } catch (e: Exception) {
             Log.e(TAG, "Cannot prepare strategy verification", e)
             return false

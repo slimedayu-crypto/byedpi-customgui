@@ -13,4 +13,5 @@ data class TestSettings(
     val appPackages: List<String> = emptyList(),
     val tiktok: Boolean = false,
     val quick: Boolean = false,
+    val ipv6: Boolean = false,
 )

@@ -376,8 +376,12 @@ class MainActivity : BaseActivity() {
         val (host, port) = getPreferences().getProxyIpAndPort()
         val address = if (host.contains(':')) "[$host]:$port" else "$host:$port"
         val network = AutoTuneUtils.networkLabel(this)
-        binding.connectionMode.text = if (currentMode == Mode.VPN) "VPN · $network · $address"
-            else "SOCKS5 · $address · укажите в настройках приложения"
+        binding.connectionMode.text = if (currentMode == Mode.VPN) {
+            "VPN · $network · $address"
+        } else {
+            val family = if (getPreferences().getBoolean("ipv6_enable", false)) "IPv4 + IPv6" else "IPv4"
+            "SOCKS5 / HTTP CONNECT · $address · $family"
+        }
         binding.statusText.setText(if (running) R.string.connection_active else R.string.connection_inactive)
         binding.scene.update(running, address)?.let { binding.statusText.text = it }
         binding.statusButtonCard.setCardBackgroundColor(background)

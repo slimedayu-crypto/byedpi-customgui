@@ -17,8 +17,8 @@ android {
         minSdk = 21
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 1840
-        versionName = "1.8.4"
+        versionCode = 1850
+        versionName = "1.8.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -95,7 +95,24 @@ android {
     }
 }
 
+// Use Gradle's dependency cache and retries instead of fetching the Android SDK
+// inside the JUnit process. Keep this test-only JAR out of the APK.
+val robolectricSdk by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val sdkDirectory = layout.buildDirectory.dir("robolectric-sdk")
+val prepareRobolectricSdk by tasks.registering(Sync::class) {
+    from(robolectricSdk)
+    into(sdkDirectory)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(prepareRobolectricSdk)
+    systemProperty("robolectric.dependency.dir", sdkDirectory.get().asFile.absolutePath)
+}
+
 dependencies {
+    robolectricSdk("org.robolectric:android-all-instrumented:13-robolectric-9030017-i7")
     implementation("androidx.webkit:webkit:1.12.1")
     //noinspection GradleDependency
     implementation("androidx.core:core-ktx:1.17.0")

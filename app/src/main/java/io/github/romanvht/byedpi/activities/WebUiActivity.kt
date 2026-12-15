@@ -26,6 +26,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.romanvht.byedpi.services.HealthMonitor
 import io.github.romanvht.byedpi.utility.getProxyIpAndPort
+import io.github.romanvht.byedpi.utility.effectiveVpnDns
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -434,7 +435,7 @@ class WebUiActivity : AppCompatActivity() {
             put("strategyName", matched?.name.orEmpty())
             put("cmdEnabled", prefs.getBoolean("byedpi_enable_cmd_settings", true))
             put("animations", ThemeFx.enabled(this@WebUiActivity))
-            put("dnsIp", prefs.getStringNotNull("dns_ip", "1.1.1.1"))
+            put("dnsIp", prefs.effectiveVpnDns())
             put("ipv6", prefs.getBoolean("ipv6_enable", false))
             put("autoStrategy", prefs.getBoolean("auto_strategy_enable", false))
             put("autoConnect", prefs.getBoolean("auto_connect", false))
@@ -622,10 +623,14 @@ class WebUiActivity : AppCompatActivity() {
             runOnUiThread {
                 val prefs = getPreferences()
                 when (key) {
-                    // The page exposes the toggle as "ipv6" while every consumer
-                    // of the preference reads the boolean "ipv6_enable".
-                    "ipv6" -> {
+                    "ipv6", "ipv6_enable" -> {
+                        if (TestService.isRunning) {
+                            toast(getString(R.string.test_unavailable))
+                            pushState()
+                            return@runOnUiThread
+                        }
                         val enabled = value.toBoolean()
+                        if (enabled == prefs.getBoolean("ipv6_enable", false)) return@runOnUiThread
                         prefs.edit {
                             putBoolean("ipv6_enable", enabled)
                             remove("ipv6")
@@ -636,7 +641,7 @@ class WebUiActivity : AppCompatActivity() {
                         prefs.edit { putBoolean(key, value.toBoolean()) }
                         HealthMonitor.refresh(this@WebUiActivity)
                     }
-                    "ipv6_enable", "auto_connect", "autostart",
+                    "auto_connect", "autostart",
                     "byedpi_enable_cmd_settings" ->
                         prefs.edit { putBoolean(key, value.toBoolean()) }
                     "theme_animations" -> prefs.edit { putBoolean(ThemeFx.KEY_ANIMATIONS, value.toBoolean()) }

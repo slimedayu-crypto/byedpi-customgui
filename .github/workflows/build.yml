@@ -37,10 +37,11 @@ jobs:
           (
             cd app/src/main/cpp
             gcc -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -D_DEFAULT_SOURCE -std=c99 -O2 \
-              -Wl,--wrap=listen -Wl,--wrap=daemon byedpi-jni.c \
+              -Wl,--wrap=listen -Wl,--wrap=daemon -Wl,--wrap=getaddrinfo byedpi-jni.c \
               byedpi/{packets,main,conev,proxy,desync,mpool,extend}.c -o "$RUNNER_TEMP/proxy"
           )
           python3 tests/socks_smoke.py "$RUNNER_TEMP/proxy"
+          python3 tests/proxy_families.py "$RUNNER_TEMP/proxy"
       - name: Build and test
         run: bash gradlew testDebugUnitTest assembleDebug lintDebug assembleRelease --stacktrace
       - name: Check package, Android 13 signature and ARM libraries
@@ -52,11 +53,11 @@ jobs:
           grep -F "package: name='io.github.romanvht.byedpi'" apk-metadata.txt
           grep -E "^native-code:.*'arm64-v8a'" apk-metadata.txt
           grep -E "^native-code:.*'armeabi-v7a'" apk-metadata.txt
-          cp "$APK" ByeByeDPI-1.8.4-debug.apk
+          cp "$APK" ByeByeDPI-1.8.5-debug.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ByeByeDPI-1.8.4-debug
-          path: ByeByeDPI-1.8.4-debug.apk
+          name: ByeByeDPI-1.8.5-debug
+          path: ByeByeDPI-1.8.5-debug.apk
           if-no-files-found: error
       - name: Inventory dependencies including native submodules
         run: |

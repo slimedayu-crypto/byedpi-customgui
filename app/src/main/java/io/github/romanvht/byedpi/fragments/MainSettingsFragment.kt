@@ -32,7 +32,7 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
 
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key in setOf("byedpi_mode", "byedpi_proxy_ip", "byedpi_proxy_port") &&
+            if (key in setOf("byedpi_mode", "byedpi_proxy_ip", "byedpi_proxy_port", "ipv6_enable") &&
                 appStatus.first == AppStatus.Running && !TestService.isRunning) {
                 val context = requireContext()
                 val mode = context.getPreferences().mode()
@@ -55,6 +55,13 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         setEditTestPreferenceListenerPort("byedpi_proxy_port")
         setEditTestPreferenceListenerInt("auto_strategy_interval", 15, 3600)
         setEditTextPreferenceListener("dns_ip") { it.isBlank() || checkNotLocalIp(it) }
+
+        findPreferenceNotNull<SwitchPreference>("ipv6_enable")
+            .setOnPreferenceChangeListener { _, _ ->
+                if (!TestService.isRunning) return@setOnPreferenceChangeListener true
+                Toast.makeText(requireContext(), R.string.test_unavailable, Toast.LENGTH_SHORT).show()
+                false
+            }
 
         findPreferenceNotNull<ListPreference>("language")
             .setOnPreferenceChangeListener { _, newValue ->
@@ -221,6 +228,8 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         cmdSettings.isEnabled = cmdEnable
         proxyTest.isEnabled = cmdEnable
 
+        ipv6.isVisible = true
+        ipv6.summary = getString(if (ipv6.isChecked) R.string.ipv6_enabled_info else R.string.ipv6_disabled_info)
         dns.summary = dnsSummary()
         dnsEdit.isVisible = false
         privateDns.summary = (privateDnsState as? PrivateDnsState.Configured)?.hostname
@@ -229,7 +238,6 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         when (mode) {
             Mode.VPN -> {
                 dns.isVisible = privateDnsState !is PrivateDnsState.Configured
-                ipv6.isVisible = true
 
                 val type = applistType.value
                 val selectedCount = sharedPreferences?.getSelectedApps()?.size ?: 0
@@ -249,7 +257,6 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
 
             Mode.Proxy -> {
                 dns.isVisible = false
-                ipv6.isVisible = false
                 applistType.isVisible = false
                 selectedApps.isVisible = false
             }
@@ -357,7 +364,7 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         )
 
     private fun dnsSummary(): String {
-        val ip = sharedPreferences?.getStringNotNull("dns_ip", "1.1.1.1") ?: "1.1.1.1"
+        val ip = sharedPreferences?.effectiveVpnDns() ?: "1.1.1.1"
         val preset = dnsPresets.firstOrNull { it.first == ip } ?: return ip
         return if (preset.first.isBlank()) preset.second else "${preset.second} ($ip)"
     }

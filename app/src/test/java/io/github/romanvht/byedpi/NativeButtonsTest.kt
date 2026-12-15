@@ -3,6 +3,8 @@ package io.github.romanvht.byedpi
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ListView
+import androidx.preference.SwitchPreference
+import io.github.romanvht.byedpi.fragments.MainSettingsFragment
 import io.github.romanvht.byedpi.activities.MainActivity
 import io.github.romanvht.byedpi.activities.TestActivity
 import io.github.romanvht.byedpi.activities.SettingsActivity
@@ -118,6 +120,19 @@ class NativeButtonsTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertSame(refreshed, home.get())
         home.pause().stop().destroy()
+    }
+
+    @Test fun networkFamilyCannotChangeDuringAComparison() {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val settings = controller.get().supportFragmentManager.findFragmentById(R.id.settings) as MainSettingsFragment
+        val toggle = requireNotNull(settings.findPreference<SwitchPreference>("ipv6_enable"))
+        val before = toggle.isChecked
+        TestService.start(controller.get())
+        assertTrue(TestService.isRunning)
+        toggle.performClick()
+        assertEquals(before, toggle.isChecked)
+        assertEquals(before, prefs.getBoolean("ipv6_enable", false))
+        controller.pause().stop().destroy()
     }
 
     @Test fun stopIsAvailableImmediatelyAfterStart() {

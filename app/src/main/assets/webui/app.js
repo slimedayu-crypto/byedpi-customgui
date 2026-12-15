@@ -189,7 +189,7 @@
       $('scene').replaceChildren();
       $('scene').markup = '';
     }
-    if (mode === 'Proxy') $('homeSub').textContent = 'SOCKS5 · укажите адрес в настройках приложения';
+    if (mode === 'Proxy') $('homeSub').textContent = `SOCKS5 / HTTP CONNECT · ${state.ipv6 ? 'IPv4 + IPv6' : 'IPv4'} · укажите адрес в приложении`;
     $('homeStrategyName').textContent = state.strategyName || (state.strategyCmd ? 'Текущая команда' : 'Выбрать стратегию');
     $('homeStrategyCmd').textContent = state.strategyCmd || '';
     $('chipProxy').textContent = state.proxy || '—';
@@ -558,13 +558,13 @@
           <button data-action="mode" data-mode="proxy" class="${mode === 'proxy' ? 'active' : ''}">Proxy</button>
         </div>
       </div>
-      <div class="set-block">
+      ${mode === 'vpn' ? `<div class="set-block">
         <div class="set-label">DNS</div>
         <div class="chips">${dnsChips}</div>
-      </div>
-      ${rowLink('settings', 'SOCKS5 · ' + state.proxy, 'Адрес и порт для приложений с поддержкой прокси')}
+      </div>` : ''}
+      ${rowLink('settings', 'SOCKS5 · ' + state.proxy, mode === 'proxy' ? 'Для HTTPS доступен HTTP CONNECT на том же порту' : 'Адрес и порт локального прокси')}
       ${rowLink('speed', 'Сравнить скорость', 'Напрямую и через ByeByeDPI')}
-      ${rowSwitch('ipv6', 'IPv6', 'Использовать IPv6-адреса', bool(state.ipv6))}
+      ${rowSwitch('ipv6', 'IPv6', state.ipv6 ? 'IPv4 и IPv6 · для доменов приоритет IPv4' : 'Только IPv4 · VPN, прокси и проверка стратегий', bool(state.ipv6))}
       <div class="cat">АВТОМАТИЗАЦИЯ</div>
       ${rowSwitch('auto_strategy_enable', 'Автоподбор стратегии', 'Проверять стратегии автоматически', bool(state.autoStrategy))}
       ${rowSwitch('auto_connect', 'Автоподключение', 'При открытии приложения', bool(state.autoConnect))}

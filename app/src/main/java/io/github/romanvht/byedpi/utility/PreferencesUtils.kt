@@ -83,6 +83,13 @@ fun List<String>.checkIpAndPortInArgs(): Pair<String?, String?> {
 }
 
 
+// Adding an IPv6 DNS address also enables that address family in VpnService.Builder.
+// Keep the stored value so it can be restored if the user re-enables IPv6.
+fun SharedPreferences.effectiveVpnDns(): String =
+    getStringNotNull("dns_ip", "1.1.1.1").takeUnless {
+        ':' in it && !getBoolean("ipv6_enable", false)
+    }.orEmpty()
+
 fun SharedPreferences.getProxyIpAndPort(): Pair<String, String> {
     val (cmdIp, cmdPort) = checkIpAndPortInCmd()
 

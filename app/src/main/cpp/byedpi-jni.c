@@ -1,11 +1,13 @@
 #include <errno.h>
 #include <jni.h>
+#include <netdb.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 
 #include "byedpi/error.h"
+#include "byedpi/params.h"
 #include "main.h"
 
 extern int server_fd;
@@ -80,6 +82,29 @@ Java_io_github_romanvht_byedpi_core_ByeDpiProxy_jniStopProxy(__attribute__((unus
     int result = proxy_running && server_fd >= 0 ? shutdown(server_fd, SHUT_RDWR) : -1;
     pthread_mutex_unlock(&proxy_mutex);
     return result;
+}
+
+// The upstream resolver consumes just the first address. Prefer IPv4 when a
+// hostname has both families, keeping IPv6-only names, literals and explicit
+// IPv6 source bindings intact. No extra lookup or blocking connection probe.
+int __real_getaddrinfo(const char *, const char *, const struct addrinfo *, struct addrinfo **);
+int __wrap_getaddrinfo(const char *node, const char *service, const struct addrinfo *hints,
+                       struct addrinfo **result) {
+    int rc = __real_getaddrinfo(node, service, hints, result);
+    if (rc || !hints || hints->ai_family != AF_UNSPEC || hints->ai_flags != AI_ADDRCONFIG ||
+        !*result || (*result)->ai_family != AF_INET6 ||
+        !IN6_IS_ADDR_UNSPECIFIED(&params.baddr.in6.sin6_addr)) return rc;
+
+    // Relink complete nodes, retaining the whole list for freeaddrinfo().
+    for (struct addrinfo **link = &(*result)->ai_next; *link; link = &(*link)->ai_next) {
+        struct addrinfo *entry = *link;
+        if (entry->ai_family != AF_INET) continue;
+        *link = entry->ai_next;
+        entry->ai_next = *result;
+        *result = entry;
+        break;
+    }
+    return rc;
 }
 
 // Check the actual bound socket as well as Kotlin's parsed command. This keeps

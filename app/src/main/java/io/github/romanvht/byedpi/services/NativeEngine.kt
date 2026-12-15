@@ -55,7 +55,7 @@ internal class NativeEngine(
             return Configuration(
                 args.toList(), host ?: defaultHost, (port ?: defaultPort).toInt(),
                 dns = if (PrivateDnsUtils.getState(context) is PrivateDnsState.Configured) ""
-                    else preferences.getStringNotNull("dns_ip", "1.1.1.1"),
+                    else preferences.effectiveVpnDns(),
                 ipv6 = preferences.getBoolean("ipv6_enable", false),
                 appListType = preferences.getStringNotNull("applist_type", "disable"),
                 apps = preferences.getSelectedApps(),
@@ -205,7 +205,9 @@ internal class NativeEngine(
             validateEndpoint(configuration.host, configuration.port)
             startSent = true
             send(EngineProtocol.START, Bundle().apply {
-                putStringArray(EngineProtocol.ARGS, configuration.args.toTypedArray())
+                putStringArray(EngineProtocol.ARGS, configuration.engineArguments(
+                    standaloneProxy = foreground && mode == Mode.Proxy
+                ))
                 putString(EngineProtocol.HOST, configuration.host)
                 putInt(EngineProtocol.PORT, configuration.port)
                 putString(EngineProtocol.DNS, configuration.dns)

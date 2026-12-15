@@ -4,8 +4,8 @@ import android.content.Context
 import io.github.romanvht.byedpi.core.ByeDpiProxyCmdPreferences
 import io.github.romanvht.byedpi.data.Configuration
 
-fun testConfiguration(context: Context, command: String, host: String, port: Int): Configuration {
+fun testConfiguration(context: Context, command: String, host: String, port: Int, ipv6: Boolean): Configuration {
     val args = ByeDpiProxyCmdPreferences(context, command, host, port).args.toList()
     val (commandHost, commandPort) = args.checkIpAndPortInArgs()
-    return Configuration(args, commandHost ?: host, commandPort?.toInt() ?: port)
+    return Configuration(args, commandHost ?: host, commandPort?.toInt() ?: port, ipv6 = ipv6)
 }

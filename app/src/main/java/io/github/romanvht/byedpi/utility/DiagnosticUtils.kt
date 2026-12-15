@@ -59,20 +59,16 @@ object DiagnosticUtils {
             }
             appendLine(value(context, R.string.mode_setting, modeName(context, mode)))
             appendLine(value(context, R.string.private_dns, privateDnsDescription(context, privateDnsState)))
+            appendLine(value(context, R.string.ipv6_setting, state(context, preferences.getBoolean("ipv6_enable", false))))
             if (mode == Mode.VPN) {
                 if (privateDnsState !is PrivateDnsState.Configured) {
-                    val dns = preferences.getStringNotNull("dns_ip", "1.1.1.1").ifBlank { context.getString(R.string.dns_system) }
+                    val dns = preferences.effectiveVpnDns().ifBlank { context.getString(R.string.dns_system) }
                     appendLine(value(
                         context,
                         R.string.dbs_ip_setting,
                         dns
                     ))
                 }
-                appendLine(value(
-                    context,
-                    R.string.ipv6_setting,
-                    state(context, preferences.getBoolean("ipv6_enable", false))
-                ))
                 appendLine(value(
                     context,
                     R.string.applist_setting,
