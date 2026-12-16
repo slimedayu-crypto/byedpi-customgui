@@ -383,7 +383,7 @@ class WebUiActivity : AppCompatActivity() {
     }
 
     private val builtinCommands: List<String> by lazy {
-        runCatching {
+        AutoTuneUtils.lightCommands(this) + runCatching {
             assets.open("proxytest_strategies.list").bufferedReader().use { it.readText() }
         }.getOrDefault("").lineSequence()
             .map { it.trim() }

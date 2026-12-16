@@ -1,5 +1,7 @@
 package io.github.romanvht.byedpi
 
+import io.github.romanvht.byedpi.data.AppCheckResult
+import io.github.romanvht.byedpi.data.AppCheckStatus
 import io.github.romanvht.byedpi.data.SiteResult
 import io.github.romanvht.byedpi.data.StrategyResult
 import io.github.romanvht.byedpi.data.medianMs
@@ -61,5 +63,44 @@ class LatencyTest {
         val slow = sample("all", 450, 500)
         val fast = sample("partial", 20).apply { totalRequests = 2 }
         assertSame(slow, AutoTuneUtils.pickBest(listOf(fast, slow)))
+    }
+
+    @Test fun quickRunIncludesShortProfilesEvenWithLongHistory() {
+        val light = listOf("a", "b", "c", "d")
+        val history = List(20) { "pinned $it" }
+        val commands = AutoTuneUtils.orderedCandidates("current", "saved", history, listOf("full"), light)
+        assertEquals(listOf("current", "saved") + light, commands.take(6))
+        assertEquals(16, commands.size)
+        assertEquals(listOf("a", "b", "c", "d", "full", "pinned 0"),
+            AutoTuneUtils.orderedCandidates("a", " a ", history, listOf("full"), light).take(6))
+        assertEquals(listOf("current", "mine"),
+            AutoTuneUtils.orderedCandidates("current", null, emptyList(), listOf("mine"), emptyList()))
+    }
+
+    @Test fun keepSearchingAfterSlowSuccessesButKeepUsableFallbacks() {
+        val results = listOf(sample("first", 732), sample("second", 3657), sample("third", 1906))
+        assertFalse(AutoTuneUtils.enoughSamples(results))
+        assertFalse(AutoTuneUtils.enoughSamples(results + sample("spike", 155, 170, 350)))
+        assertTrue(AutoTuneUtils.enoughSamples(results + sample("fast", 200)))
+        val slow = results + List(5) { sample("slow-$it", 950) }
+        assertTrue(AutoTuneUtils.enoughSamples(slow))
+        assertSame(results.first(), AutoTuneUtils.chooseVerified(AutoTuneUtils.finalists(slow), results.first()))
+        val unreliable = sample("retry", 100)
+        unreliable.siteResults[0] = unreliable.siteResults[0].copy(successfulResponses = 1)
+        assertFalse(AutoTuneUtils.enoughSamples(results + unreliable))
+    }
+
+    @Test fun compareBothTikTokFinalistsAfterVerification() {
+        fun withApp(name: String, time: Long) = sample(name, time, time).apply {
+            addAppResult(AppCheckResult("com.zhiliaoapp.musically", "TikTok", AppCheckStatus.WORKING, time, true))
+        }
+        val first = withApp("first", 732)
+        val second = withApp("second", 185)
+        val finalists = listOf(first, second)
+        assertSame(second, AutoTuneUtils.chooseVerifiedTikTok(finalists))
+        second.confirmed = false
+        assertSame(first, AutoTuneUtils.chooseVerifiedTikTok(finalists))
+        first.engineError = "PROXY_STOPPED"
+        assertNull(AutoTuneUtils.chooseVerifiedTikTok(finalists))
     }
 }

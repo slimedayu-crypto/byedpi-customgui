@@ -312,25 +312,17 @@ class TestService : Service() {
                     currentStrategy = null
                     if (auto && AutoTuneUtils.enoughSamples(strategies)) break
                 }
-                if (auto) {
-                    val finalists = AutoTuneUtils.finalists(strategies)
+                if (auto || tiktok) {
+                    val finalists = if (auto) AutoTuneUtils.finalists(strategies)
+                        else AutoTuneUtils.tiktokVerificationCandidates(strategies)
                     for (candidate in finalists) {
                         ensureActive()
                         currentStrategy = candidate
                         verifyCandidate(candidate, strategies, options)
                         currentStrategy = null
                     }
-                    verifiedAuto = AutoTuneUtils.chooseVerified(finalists, strategies.first())
-                } else if (tiktok) {
-                    val candidates = AutoTuneUtils.tiktokVerificationCandidates(strategies)
-                    for (candidate in candidates) {
-                        if (verifyCandidate(candidate, strategies, options) &&
-                            AutoTuneUtils.tiktokCanApply(candidate)
-                        ) {
-                            verifiedTikTok = candidate
-                            break
-                        }
-                    }
+                    if (auto) verifiedAuto = AutoTuneUtils.chooseVerified(finalists, strategies.first())
+                    else verifiedTikTok = AutoTuneUtils.chooseVerifiedTikTok(finalists)
                 }
                 finishedAll = true
             } catch (e: CancellationException) {
@@ -553,12 +545,13 @@ class TestService : Service() {
         val lines = content.replace("{sni}", "\"${sniValue}\"").lines().map { it.trim() }.filter { it.isNotEmpty() }
         val targets = if (tiktok) CheckTargets(emptyList(), emptyList()) else CheckTargets.read(this)
         val quick = plan == null && targets.quick && !auto && !tiktok
+        val light = if (!userCommands && plan == null) AutoTuneUtils.lightCommands(this) else emptyList()
         val commands = when {
             plan != null -> plan.commands
-            auto || tiktok -> AutoTuneUtils.candidates(this, lines)
-            quick && !userCommands -> AutoTuneUtils.candidates(this, lines).take(6)
+            auto || tiktok -> AutoTuneUtils.candidates(this, lines, light)
+            quick && !userCommands -> AutoTuneUtils.candidates(this, lines, light).take(6)
             quick -> lines.distinct().take(6)
-            else -> lines.distinct()
+            else -> (light + lines).distinct()
         }
         val host = prefs.getStringNotNull("byedpi_proxy_ip", "127.0.0.1")
         val port = prefs.getIntStringNotNull("byedpi_proxy_port", 1080)

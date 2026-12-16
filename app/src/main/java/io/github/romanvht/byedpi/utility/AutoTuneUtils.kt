@@ -37,6 +37,8 @@ object AutoTuneUtils {
     /** A verified strategy may lose at most this many points compared to the first pass. */
     const val VERIFY_TOLERANCE_PERCENT = 15
 
+    // Search longer when even the best reliable candidate has slow responses.
+    private const val LATENCY_GOAL_MS = 200L
     private const val MAX_CANDIDATES = 16
     private const val MAX_TEST_SITES = 12
     private val gson = Gson()
@@ -151,20 +153,30 @@ object AutoTuneUtils {
         return List(limit) { sites[(it * step).toInt()] }
     }
 
-    /**
-     * Ordered candidate list for the auto test: current strategy, strategy remembered for this
-     * network, pinned and recent history, then the bundled list.
-     */
-    fun candidates(context: Context, bundled: List<String>): List<String> {
-        val prefs = context.getPreferences()
+    fun lightCommands(context: Context): List<String> =
+        context.assets.open("proxytest_light.list").bufferedReader().useLines { lines ->
+            lines.map(String::trim).filter { it.isNotEmpty() }.distinct().toList()
+        }
+
+    // Reserve the first six places for the current/network profiles and short
+    // presets, even when the history is long. Keep the incumbent at index zero.
+    internal fun orderedCandidates(
+        current: String, remembered: String?, recent: List<String>,
+        bundled: List<String>, light: List<String>,
+    ): List<String> = buildList {
+        add(current)
+        remembered?.let { add(it) }
+        addAll(light)
+        if (light.isNotEmpty()) bundled.firstOrNull()?.let { add(it) }
+        addAll(recent)
+        addAll(bundled)
+    }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_CANDIDATES)
+
+    fun candidates(context: Context, bundled: List<String>, light: List<String>): List<String> {
         val history = HistoryUtils(context)
-        return buildList {
-            add(prefs.getCmdArgs())
-            getProfile(context, networkKey(context))?.let { add(it) }
-            history.getPinnedHistory().forEach { add(it.text) }
-            history.getHistory().take(5).forEach { add(it.text) }
-            addAll(bundled)
-        }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_CANDIDATES)
+        val recent = history.getPinnedHistory().map { it.text } + history.getHistory().take(5).map { it.text }
+        return orderedCandidates(context.getPreferences().getCmdArgs(), getProfile(context, networkKey(context)),
+            recent, bundled, light)
     }
 
     /**
@@ -190,10 +202,14 @@ object AutoTuneUtils {
     fun enoughSamples(results: List<StrategyResult>): Boolean {
         val tested = results.filter { it.isCompleted }
         if (tested.size < 3) return false
-        return tested.count {
+        val reliable = tested.filter {
             it.engineError == null && it.verifiedPercentage >= GOOD_ENOUGH_PERCENT &&
                 it.reliablePercentage >= GOOD_ENOUGH_PERCENT && it.latencyCostMs != null
-        } >= 2
+        }
+        if (reliable.size < 2) return false
+        // A goal is not a timeout. Keep slow but usable results and bound the
+        // extra work when the current network cannot meet the target.
+        return tested.size >= 8 || reliable.any { (it.p90LatencyMs ?: Long.MAX_VALUE) <= LATENCY_GOAL_MS }
     }
 
     /** Always remeasure the incumbent when it matches the leader on coverage. */
@@ -233,6 +249,9 @@ object AutoTuneUtils {
         }.sortedWith(compareByDescending<StrategyResult> { it.successfulSites }
             .then(java.util.Collections.reverseOrder(StrategyResult.qualityOrder)))
             .take(2)
+
+    fun chooseVerifiedTikTok(candidates: List<StrategyResult>): StrategyResult? =
+        tiktokVerificationCandidates(candidates.filter { it.confirmed && tiktokCanApply(it) }).firstOrNull()
 
     fun tiktokCanApply(result: StrategyResult): Boolean =
         result.engineError == null && result.isCompleted && result.successfulSites >= 2 &&
