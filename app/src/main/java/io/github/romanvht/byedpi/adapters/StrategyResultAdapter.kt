@@ -91,7 +91,7 @@ class StrategyResultAdapter(
             } else {
                 holder.progressBar.isIndeterminate = false
                 holder.progressBar.max = strategy.displayTotal
-                holder.progressBar.progress = strategy.displayScore
+                holder.progressBar.progress = if (strategy.engineError == null) strategy.displayScore else 0
                 holder.progressTextView.text = progressText(strategy)
             }
         } else {
@@ -129,8 +129,10 @@ class StrategyResultAdapter(
         }
 
         holder.scoreTextView.isVisible = true
-        val percent = strategy.displayPercent
+        val percent = if (strategy.engineError == null) strategy.displayPercent else 0
         holder.scoreTextView.text = when {
+            strategy.engineError == "INTERRUPTED" -> context.getString(R.string.result_interrupted)
+            strategy.engineError != null -> context.getString(R.string.result_error)
             isTesting && !strategy.isCompleted && strategy.siteResults.isEmpty() -> "…"
             strategy.confirmed -> "✓ $percent%"
             style == "metro" || style == "gauge" -> "${strategy.displayScore}/${strategy.displayTotal}"
@@ -177,7 +179,7 @@ class StrategyResultAdapter(
                 } else {
                     holder.progressBar.isIndeterminate = false
                     holder.progressBar.max = strategy.displayTotal
-                    holder.progressBar.progress = strategy.displayScore
+                    holder.progressBar.progress = if (strategy.engineError == null) strategy.displayScore else 0
                     holder.progressTextView.text = progressText(strategy)
                 }
             }
@@ -223,6 +225,9 @@ class StrategyResultAdapter(
     }
 
     private fun progressText(strategy: StrategyResult): String {
+        if (strategy.engineError != null) return context.getString(
+            R.string.attempts_summary, strategy.successfulAttempts, strategy.attemptCount
+        )
         val base = (if (strategy.usesAttemptScore) {
             context.getString(R.string.attempts_summary, strategy.successfulAttempts, strategy.attemptCount)
         } else "${strategy.successfulSites}/${strategy.totalRequests}") +

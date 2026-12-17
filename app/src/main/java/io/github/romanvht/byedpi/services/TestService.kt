@@ -16,7 +16,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.activities.TestActivity
 import io.github.romanvht.byedpi.data.*
@@ -140,17 +139,20 @@ class TestService : Service() {
                 val results = try {
                     synchronized(resultsLock) {
                         AtomicFile(File(app.filesDir, RESULTS_FILE)).openRead().bufferedReader().use { reader ->
-                            val type = object : TypeToken<List<StrategyResult>>() {}.type
-                            Gson().fromJson<List<StrategyResult>>(reader, type) ?: emptyList()
+                            SavedTestRun.read(reader)
                         }
                     }
-                } catch (_: Exception) {
-                    emptyList()
+                } catch (_: java.io.FileNotFoundException) {
+                    SavedTestRun()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Cannot read saved test report", e)
+                    SavedTestRun(failed = true)
                 }
                 previous.copy(
                     isLoaded = true,
-                    strategies = results,
-                    wasInterrupted = app.getPreferences().getBoolean("is_test_running", false),
+                    strategies = results.strategies,
+                    failed = results.failed,
+                    wasInterrupted = results.interrupted || app.getPreferences().getBoolean("is_test_running", false),
                 )
             }
             withContext(Dispatchers.Main.immediate) {
@@ -221,7 +223,6 @@ class TestService : Service() {
         val previous = state.value.copy(isRunning = false, isStopping = false)
         testJob = scope.launch(start = CoroutineStart.LAZY) {
             val testingJob = coroutineContext.job
-            var settings: TestSettings? = null
             var currentStrategy: StrategyResult? = null
             var prepared = false
             var failed = false
@@ -262,7 +263,6 @@ class TestService : Service() {
                     } else null
                     loadSettings(auto, tiktok, plan)
                 }
-                settings = options
                 if (options.sites.isEmpty()) {
                     Toast.makeText(this@TestService, R.string.test_settings_domain_empty, Toast.LENGTH_LONG).show()
                     return@launch
@@ -301,8 +301,7 @@ class TestService : Service() {
                     publish(strategies, index + 1)
                     val configuration = configurations[index].getOrNull()
                     if (configuration == null || !checkStrategy(strategy, strategies, configuration, options)) {
-                        strategy.engineError = if (configuration == null) "INVALID_STRATEGY" else "PROXY_STOPPED"
-                        if (strategy.siteResults.isEmpty()) resetStrategyResult(strategy, options)
+                        strategy.markError(if (configuration == null) "INVALID_STRATEGY" else "PROXY_STOPPED")
                     }
                     strategy.isCompleted = true
                     if (options.recheck) strategy.confirmed = RecheckPlan.confirmed(strategy)
@@ -335,18 +334,12 @@ class TestService : Service() {
                 stopWatcher.cancel()
                 withContext(NonCancellable) {
                     mutableState.value = state.value.copy(isStopping = true)
-                    settings?.let { options ->
-                        currentStrategy?.takeIf { !it.isCompleted }?.let {
-                            resetStrategyResult(it, options)
-                            it.engineError = "INTERRUPTED"
-                            it.isCompleted = true
-                        }
-                    }
+                    currentStrategy?.takeUnless { it.isCompleted }?.markError("INTERRUPTED")
                     if (!stopEngine()) failed = true
                     if (originalNetwork != null && originalNetwork != AutoTuneUtils.physicalNetwork(this@TestService)) failed = true
                     if (prepared) {
                         try {
-                            saveResults(strategies)
+                            saveResults(strategies, failed = failed, interrupted = !finishedAll && !failed)
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to save proxy test results", e)
                             failed = true
@@ -598,16 +591,6 @@ class TestService : Service() {
             .take(MAX_AUTO_APPS)
     }
 
-    private fun resetStrategyResult(strategy: StrategyResult, settings: TestSettings) {
-        strategy.successCount = 0
-        strategy.currentProgress = 0
-        strategy.siteResults.clear()
-        strategy.siteResults.addAll(settings.sites.map { SiteResult(it, 0, settings.requestsCount, attempts = emptyList()) })
-        strategy.clearAppResults()
-        strategy.appPoints = 0
-        strategy.appMaxPoints = 0
-    }
-
     /**
      * Re-runs the best automatic candidate before applying it. A single lucky pass should not
      * silently replace a working bypass; the second pass uses at least two attempts per site.
@@ -627,18 +610,11 @@ class TestService : Service() {
             requestsCount = maxOf(2, settings.requestsCount),
             requestTimeout = if (settings.tiktok) 12L else settings.requestTimeout,
         )
-        best.verificationAttempted = true
-        best.timeoutSec = verifySettings.requestTimeout
         val firstScore = best.verifiedPercentage
-        best.controlResult = null
-        resetStrategyResult(best, verifySettings)
-        best.isCompleted = false
+        best.beginVerification(verifySettings.requestTimeout)
         publish(strategies)
         val verified = checkStrategy(best, strategies, configuration, verifySettings)
-        if (!verified) {
-            best.engineError = "VERIFICATION_PROXY_STOPPED"
-            if (best.siteResults.isEmpty()) resetStrategyResult(best, settings)
-        }
+        if (!verified) best.markError("VERIFICATION_PROXY_STOPPED")
         best.isCompleted = true
         best.confirmed = verified && AutoTuneUtils.confirmed(firstScore, best)
         publish(strategies)
@@ -697,14 +673,19 @@ class TestService : Service() {
             )
         }
 
-    private suspend fun saveResults(strategies: List<StrategyResult>) {
-        val results = snapshot(strategies)
+    private suspend fun saveResults(
+        strategies: List<StrategyResult>, failed: Boolean = false, interrupted: Boolean = true,
+    ) {
+        // Intermediate checkpoints must remain marked as interrupted after a process death.
+        val results = SavedTestRun(snapshot(strategies.filter { it.totalRequests > 0 }), failed, interrupted)
         withContext(Dispatchers.IO) {
             synchronized(resultsLock) {
                 val file = AtomicFile(File(filesDir, RESULTS_FILE))
                 val output = file.startWrite()
                 try {
-                    output.write(gson.toJson(results).toByteArray(Charsets.UTF_8))
+                    val writer = output.bufferedWriter()
+                    gson.toJson(results, writer)
+                    writer.flush()
                     file.finishWrite(output)
                 } catch (e: Exception) {
                     file.failWrite(output)

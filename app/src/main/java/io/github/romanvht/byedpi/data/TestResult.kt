@@ -130,8 +130,27 @@ data class StrategyResult(
         list.add(result)
     }
 
-    fun clearAppResults() {
+    // Start the second pass with no synthetic site rows. Results arrive once
+    // from onSiteChecked and an interruption keeps the responses already seen.
+    internal fun beginVerification(timeout: Long) {
+        verificationAttempted = true
+        timeoutSec = timeout
+        isCompleted = false
+        confirmed = false
+        engineError = null
+        controlResult = null
+        successCount = 0
+        currentProgress = 0
+        siteResults.clear()
         appResults = null
+        appPoints = 0
+        appMaxPoints = 0
+    }
+
+    internal fun markError(reason: String) {
+        engineError = reason
+        confirmed = false
+        isCompleted = true
     }
 
     companion object {

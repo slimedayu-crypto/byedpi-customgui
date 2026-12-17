@@ -44,6 +44,7 @@ jobs:
           )
           python3 tests/socks_smoke.py "$RUNNER_TEMP/proxy"
           python3 tests/proxy_families.py "$RUNNER_TEMP/proxy"
+          python3 -B tests/proxy_fragments.py "$RUNNER_TEMP/proxy"
           python3 -B tests/proxy_parallel.py "$RUNNER_TEMP/dns-test"
           python3 -B tests/proxy_tls.py "$RUNNER_TEMP/proxy"
       - name: Build and test
@@ -57,11 +58,11 @@ jobs:
           grep -F "package: name='io.github.romanvht.byedpi'" apk-metadata.txt
           grep -E "^native-code:.*'arm64-v8a'" apk-metadata.txt
           grep -E "^native-code:.*'armeabi-v7a'" apk-metadata.txt
-          cp "$APK" ByeByeDPI-1.8.7-debug.apk
+          cp "$APK" ByeByeDPI-1.8.8-debug.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ByeByeDPI-1.8.7-debug
-          path: ByeByeDPI-1.8.7-debug.apk
+          name: ByeByeDPI-1.8.8-debug
+          path: ByeByeDPI-1.8.8-debug.apk
           if-no-files-found: error
       - name: Inventory dependencies including native submodules
         run: |
@@ -101,3 +102,34 @@ jobs:
             app/gradle.lockfile
             osv.json
             trivy.json
+      - name: Build isolated Android device checks
+        run: |
+          bash gradlew -PdeviceCheck assembleDebug assembleDebugAndroidTest
+          mkdir device-checks
+          cp app/build/outputs/apk/debug/app-universal-debug.apk device-checks/ByeByeDPI-Test.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-checks/ProxyChecks.apk
+          for name in Run-Checks.cmd README-RU.txt; do
+            sed 's/$/\r/' "tests/device/$name" > "device-checks/$name"
+          done
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/aapt" dump badging device-checks/ByeByeDPI-Test.apk > test-app.txt
+          grep -F "package: name='io.github.romanvht.byedpi.trial'" test-app.txt
+          "$TOOLS/aapt" dump xmltree device-checks/ProxyChecks.apk AndroidManifest.xml > test-runner.txt
+          grep -F 'android:targetPackage' test-runner.txt | grep -F '"io.github.romanvht.byedpi.trial"'
+          for apk in device-checks/*.apk; do
+            "$TOOLS/apksigner" verify --min-sdk-version 33 --max-sdk-version 33 "$apk"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ByeByeDPI-1.8.8-Device-Checks
+          path: device-checks/
+          if-no-files-found: error
+      - name: Test packaged JNI proxy on Android 13
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        timeout-minutes: 10
+        run: |
+          if [ ! -w /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          bash tests/device/emulator.sh

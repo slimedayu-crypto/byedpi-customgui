@@ -261,4 +261,6 @@
     <string name="repeat_pass">" · đã xác nhận"</string>
     <string name="repeat_fail">" · chưa xác nhận"</string>
     <string name="one_sample">" · một lần đo"</string>
+    <string name="result_interrupted">Đã dừng</string>
+    <string name="result_error">Lỗi</string>
 </resources>

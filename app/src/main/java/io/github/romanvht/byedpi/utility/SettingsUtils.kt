@@ -52,7 +52,8 @@ object SettingsUtils {
 
     internal fun validate(settings: AppSettings): AppSettings {
         require(settings.schema in 0..1)
-        require(settings.app in setOf(BuildConfig.APPLICATION_ID, "io.github.romanvht.byedpi.preview.tiktok2"))
+        require(settings.app in setOf(BuildConfig.APPLICATION_ID, "io.github.romanvht.byedpi",
+            "io.github.romanvht.byedpi.preview.tiktok2"))
         settings.apps?.forEach { require(it.length in 1..255 && it.matches(Regex("[a-zA-Z0-9_.]+"))) }
         settings.history?.forEach { require(it.text.isNotBlank() && it.text.length <= 16384) }
         settings.domainLists?.forEach {

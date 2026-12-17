@@ -91,28 +91,70 @@ static int finish_lookup(struct poolhd *pool, struct eval *event, int type) {
     return 0;
 }
 
-static int queue_connect(struct poolhd *pool, struct eval *client, int type) {
-    if (!params.resolve || (client->flag != FLAG_S5 && !(params.mode & MODE_HTTP)))
-        return on_request(pool, client, type);
+// TCP may deliver even the three-byte greeting across multiple reads. Leave
+// partial frames in the socket so the existing parser receives the whole frame.
+// SO_RCVLOWAT keeps level-triggered epoll asleep until more bytes arrive.
+enum { HEADER_LIMIT = 16384, FRAME_TIMEOUT_MS = 10000 };
 
-    char buf[4097];
+static int frame_size(const char *buf, int n, int flag) {
+    if ((params.mode & MODE_SOCKS5) && buf[0] == S_VER5) {
+        if (flag != FLAG_S5)
+            return n < 2 ? 2 : 2 + (unsigned char)buf[1];
+        if (n < 4) return 4;
+        switch (buf[3]) {
+            case S_ATP_I4: return S_SIZE_I4;
+            case S_ATP_I6: return S_SIZE_I6;
+            case S_ATP_ID: return n < 5 ? 5 : S_SIZE_ID + (unsigned char)buf[4];
+            default: return -1;
+        }
+    }
+    if ((params.mode & MODE_HTTP) && !memcmp(buf, "CONNECT ", n < 8 ? n : 8)) {
+        const char *end = strstr(buf, "\r\n\r\n");
+        if (end) return (int)(end - buf) + 4;
+        end = strstr(buf, "\n\n");
+        if (end) return (int)(end - buf) + 2;
+        return n < HEADER_LIMIT ? n + 1 : -1;
+    }
+    return 0; // leave other protocols to upstream
+}
+
+static int queue_connect(struct poolhd *pool, struct eval *client, int type) {
+    if (type == POLLTIMEOUT || (type & (POLLERR | POLLHUP | POLLRDHUP))) return -1;
+    char buf[HEADER_LIMIT + 1];
     ssize_t n = recv(client->fd, buf, sizeof(buf) - 1, MSG_PEEK);
-    if (n < S_SIZE_MIN) return on_request(pool, client, type);
+    if (n < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
+    if (n <= 0) return -1;
     buf[n] = 0;
+
+    int required = frame_size(buf, (int)n, client->flag);
+    if (required < 0) return -1;
+    if (n < required) {
+        if (setsockopt(client->fd, SOL_SOCKET, SO_RCVLOWAT, &required, sizeof(required))) return -1;
+        if (!client->tv_ms) {
+            set_timer(pool, client, FRAME_TIMEOUT_MS);
+            return mod_etype(pool, client, POLLIN | POLLRDHUP);
+        }
+        return 0;
+    }
+    if (client->tv_ms) {
+        int one = 1;
+        remove_timer(pool, client);
+        if (setsockopt(client->fd, SOL_SOCKET, SO_RCVLOWAT, &one, sizeof(one)) ||
+            mod_etype(pool, client, POLLIN)) return -1;
+    }
+    if (!params.resolve || required < S_SIZE_MIN) return on_request(pool, client, type);
+
     struct lookup job = { .family = params.ipv6 ? AF_UNSPEC : AF_INET };
     int flag;
-    size_t length;
+    size_t length = (size_t)required;
     if (client->flag == FLAG_S5 && buf[0] == S_VER5 && buf[1] == S_CMD_CONN && buf[3] == S_ATP_ID) {
         size_t size = (unsigned char)buf[4];
-        length = size + S_SIZE_ID;
-        if (size < 3 || length > (size_t)n || memchr(buf + 5, 0, size)) return -1;
+        if (size < 3 || memchr(buf + 5, 0, size)) return -1;
         memcpy(job.host, buf + 5, size);
         memcpy(&job.port, buf + length - 2, 2);
         flag = FLAG_S5;
     } else if ((params.mode & MODE_HTTP) && !memcmp(buf, "CONNECT ", 8)) {
-        char *end = strstr(buf, "\r\n\r\n"), *host = NULL;
-        if (!end) return on_request(pool, client, type);
-        length = (size_t)(end - buf) + 4;
+        char *host = NULL;
         uint16_t port = 0;
         int size = parse_http(buf, length, &host, &port);
         if (size < 3 || size > 255) return -1;

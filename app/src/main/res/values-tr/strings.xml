@@ -260,4 +260,6 @@
     <string name="repeat_pass">" · doğrulandı"</string>
     <string name="repeat_fail">" · doğrulanmadı"</string>
     <string name="one_sample">" · tek ölçüm"</string>
+    <string name="result_interrupted">Durduruldu</string>
+    <string name="result_error">Hata</string>
 </resources>

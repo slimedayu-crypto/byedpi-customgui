@@ -17,9 +17,10 @@ android {
         minSdk = 21
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 1870
-        versionName = "1.8.7"
+        versionCode = 1880
+        versionName = "1.8.8"
 
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
@@ -55,6 +56,11 @@ android {
             isShrinkResources = true
         }
         debug {
+            // An opt-in local/CI build for device checks, separate from the user's installation.
+            if (providers.gradleProperty("deviceCheck").isPresent) {
+                applicationIdSuffix = ".trial"
+                manifestPlaceholders["appLabel"] = "ByeByeDPI Test"
+            }
             buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}-debug\"")
         }
     }

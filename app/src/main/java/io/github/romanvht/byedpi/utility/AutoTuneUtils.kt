@@ -11,6 +11,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.AppCheckStatus
+import io.github.romanvht.byedpi.data.SiteResult
 import io.github.romanvht.byedpi.data.StrategyResult
 
 /**
@@ -196,6 +197,14 @@ object AutoTuneUtils {
             it.verifiedPercentage >= MIN_APPLY_PERCENT &&
                 (it.appMaxPoints == 0 || it.appSuccessPercentage >= MIN_APP_PERCENT)
         }.maxWithOrNull(StrategyResult.qualityOrder)
+    }
+
+    // A retry may rescue an individual connection but should not make a
+    // persistently unreliable profile look healthy. Require 70% on both axes.
+    internal fun healthyProbe(results: List<SiteResult>): Boolean {
+        val attempts = results.sumOf { it.attemptCount }
+        return attempts > 0 && results.count { it.httpSuccesses > 0 } * 10 >= results.size * 7 &&
+            results.sumOf { it.httpSuccesses } * 10 >= attempts * 7
     }
 
     // Compare several candidates even when the current one is reachable but slow.

@@ -280,7 +280,7 @@
         done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
         tested: done > 0 || !!l.total,
-        latency: l.latency, reliable: l.reliable, cost: l.cost, verification: l.verification, attemptScore: l.attemptScore,
+        error: l.error, latency: l.latency, reliable: l.reliable, cost: l.cost, verification: l.verification, attemptScore: l.attemptScore,
         running: !!l.total && !l.completed
       });
     });
@@ -295,13 +295,14 @@
       items.push({
         name: '', cmd: l.cmd, score: l.success || 0, total: l.total, done,
         percent: done > 0 ? Math.round((l.success || 0) * 100 / done) : 0,
-        tested: true, latency: l.latency, reliable: l.reliable, cost: l.cost, verification: l.verification, attemptScore: l.attemptScore, running: !!l.total && !l.completed
+        tested: true, error: l.error, latency: l.latency, reliable: l.reliable, cost: l.cost, verification: l.verification, attemptScore: l.attemptScore, running: !!l.total && !l.completed
       });
     });
 
     const currentCommand = normCmd(state.strategyCmd);
     const isCurrent = command => normCmd(command) === currentCommand;
     items.sort((a, b) => Number(isCurrent(b.cmd)) - Number(isCurrent(a.cmd)) ||
+      Number(!!a.error) - Number(!!b.error) ||
       (b.percent || 0) - (a.percent || 0) ||
       (b.reliable ?? b.percent ?? 0) - (a.reliable ?? a.percent ?? 0) ||
       (a.cost ?? a.latency ?? Infinity) - (b.cost ?? b.latency ?? Infinity) ||
@@ -324,10 +325,11 @@
     $('checkTargets').disabled = !!(tuneState && tuneState.running);
     const markup = items.length ? items.map((s, index) => {
       const active = isCurrent(s.cmd);
-      const tested = !!s.tested;
+      const tested = !!s.tested && !s.error;
+      const errorLabel = s.error === 'INTERRUPTED' ? 'Прервано' : 'Ошибка';
       const done = Number(s.done || 0);
       const denom = done || Number(s.total || 0);
-      const pct = denom > 0 ? Math.floor(Number(s.score || 0) * 100 / denom) : 0;
+      const pct = tested && denom > 0 ? Math.floor(Number(s.score || 0) * 100 / denom) : 0;
       const running = !!s.running && !done;
       const tone = !tested ? 'none' : pct >= 90 ? 'good' : pct >= 50 ? 'mid' : 'bad';
       return `
@@ -340,7 +342,7 @@
           <span class="strategy-cmd mono">${esc(s.cmd)}</span>
         </span>
         <span class="strategy-metric">
-          <span class="strategy-score ${tone}">${tested && denom > 0 ? pct + '%' : (running ? 'Проверяется' : '—')}</span>
+          <span class="strategy-score ${tone}">${s.error ? errorLabel : running ? 'Проверяется' : tested && denom > 0 ? pct + '%' : '—'}</span>
           ${active ? '<span>Активна</span>' : !s.attemptScore ? `<span>${tested && denom > 0 ? Number(s.score || 0) + '/' + denom : 'Нет результата'}</span>` : ''}
           ${s.attemptScore && denom > 0 ? `<span>Попытки ${Number(s.score || 0)}/${denom}</span>` : ''}
           ${typeof s.latency === 'number' ? `<span>${s.latency} мс</span>` : ''}
@@ -501,7 +503,7 @@
         <span class="grow">
           <span class="title mono">${esc(s.cmd)}</span>
         </span>
-        ${s.completed
+        ${s.error ? `<span class="score">${s.error === 'INTERRUPTED' ? 'Прервано' : 'Ошибка'}</span>` : s.completed
           ? `<button class="score apply-btn" data-action="apply-strategy" data-cmd="${esc(s.cmd)}">
                ${s.success}<small>/${s.total}</small><em>Применить</em>
              </button>`
@@ -528,7 +530,7 @@
 
     // During a run show the best partial result (3/7, 8/12, …) so numbers keep
     // moving without waiting for the full check to finish.
-    const live = list.filter(s => (s.done || (s.completed ? s.total : 0)) > 0)
+    const live = list.filter(s => !s.error && (s.done || (s.completed ? s.total : 0)) > 0)
       .map(s => {
         const done = s.done || s.total || 0;
         return { score: s.success || 0, done, pct: done ? (s.success || 0) * 100 / done : 0 };

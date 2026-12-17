@@ -260,4 +260,6 @@
     <string name="repeat_pass">" · расталды"</string>
     <string name="repeat_fail">" · расталмады"</string>
     <string name="one_sample">" · бір өлшем"</string>
+    <string name="result_interrupted">Үзілді</string>
+    <string name="result_error">Қате</string>
 </resources>

@@ -142,10 +142,7 @@ object HealthMonitor {
             concurrentRequests = PROBE_SITES,
         )
         if (results.isEmpty() || network != AutoTuneUtils.physicalNetwork(app)) return null
-        val ok = results.count { (it.httpStatus ?: 0) in 200..399 && it.successCount > 0 }
-        // At least 70% of the sample must work. A dead domain in the sample no longer
-        // makes a healthy strategy look broken.
-        return ok * 10 >= results.size * 7
+        return AutoTuneUtils.healthyProbe(results)
     }
 
     private fun registerCallback(app: Context) {

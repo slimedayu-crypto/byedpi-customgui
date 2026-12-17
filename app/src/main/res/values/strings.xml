@@ -361,6 +361,8 @@
     <string name="power_stopping">Отключение…</string>
     <string name="power_starting">Подключение…</string>
     <string name="test_stopping">Остановка…</string>
+    <string name="result_interrupted">Прервано</string>
+    <string name="result_error">Ошибка</string>
     <string name="test_interrupted">Проверка прервана</string>
     <string name="ipv6_enabled_info">IPv4 и IPv6. Для доменов приоритет у IPv4.</string>
     <string name="ipv6_disabled_info">Только IPv4 для VPN, прокси и проверки стратегий.</string>
