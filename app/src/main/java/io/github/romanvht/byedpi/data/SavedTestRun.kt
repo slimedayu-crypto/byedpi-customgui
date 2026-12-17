@@ -11,6 +11,7 @@ internal data class SavedTestRun(
     val strategies: List<StrategyResult> = emptyList(),
     val failed: Boolean = false,
     val interrupted: Boolean = false,
+    val planned: Int? = null,
 ) {
     companion object {
         private val legacyType = object : TypeToken<List<StrategyResult>>() {}.type

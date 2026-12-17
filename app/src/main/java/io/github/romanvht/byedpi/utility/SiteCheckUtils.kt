@@ -34,6 +34,7 @@ class SiteCheckUtils(
         requestTimeout: Long,
         concurrentRequests: Int = 20,
         retrySingleFailure: Boolean = true,
+        onPartial: (suspend (SiteResult) -> Unit)? = null,
         onSiteChecked: (suspend (SiteResult) -> Unit)? = null
     ): List<SiteResult> {
         val semaphore = Semaphore(concurrentRequests)
@@ -41,7 +42,8 @@ class SiteCheckUtils(
             sites.map { site ->
                 async {
                     semaphore.withPermit {
-                        val result = checkSiteAccess(site, requestsCount, requestTimeout, retrySingleFailure)
+                        val result = checkSiteAccess(site, requestsCount, requestTimeout, retrySingleFailure,
+                            if (sites.size == 1) onPartial else null)
                         coroutineContext.ensureActive()
                         onSiteChecked?.invoke(result)
                         result
@@ -56,6 +58,7 @@ class SiteCheckUtils(
         requestsCount: Int,
         timeout: Long,
         retrySingleFailure: Boolean,
+        onPartial: (suspend (SiteResult) -> Unit)?,
     ): SiteResult {
         val formattedUrl = if (site.startsWith("http://") || site.startsWith("https://")) site
         else "https://$site"
@@ -76,14 +79,25 @@ class SiteCheckUtils(
         var transportError: String? = null
         val outcomes = mutableListOf<String>()
         val durations = mutableListOf<Long>()
+        val connectDurations = mutableListOf<Long?>()
+        fun snapshot() = SiteResult(
+            site, minOf(reachable, requestsCount), requestsCount, lastStatus,
+            latencies.medianMs(), successfulResponses, transportError, outcomes.toList(),
+            headerSamplesMs = latencies.toList(), attemptDurationsMs = durations.toList(),
+            connectDurationsMs = connectDurations.toList(),
+        )
         for (attempt in 0 until attempts) {
             coroutineContext.ensureActive()
             if (successfulResponses >= requestsCount) break
-            if (attempt > 0) delay(150)
+            if (attempt > 0) {
+                onPartial?.invoke(snapshot())
+                delay(150)
+            }
 
             val attemptStart = SystemClock.elapsedRealtime()
             var connection: HttpURLConnection? = null
             var headersReceived = false
+            var connectMs: Long? = null
             transportError = null
             lastStatus = null
             try {
@@ -97,6 +111,10 @@ class SiteCheckUtils(
                 connection.setRequestProperty("User-Agent", USER_AGENT)
 
                 val start = SystemClock.elapsedRealtime()
+                // Include connection setup in the reported header time. Record
+                // connect() separately to locate a timeout without an extra probe.
+                connection.connect()
+                connectMs = SystemClock.elapsedRealtime() - start
                 val status = connection.responseCode
                 headersReceived = status >= 100
                 val headersMs = SystemClock.elapsedRealtime() - start
@@ -136,7 +154,11 @@ class SiteCheckUtils(
             } catch (e: Exception) {
                 transportError = when (e) {
                     is UnknownHostException -> "DNS"
-                    is SocketTimeoutException -> if (headersReceived) "TIMEOUT_BODY" else "TIMEOUT_RESPONSE"
+                    is SocketTimeoutException -> when {
+                        headersReceived -> "TIMEOUT_BODY"
+                        connectMs == null -> "TIMEOUT_CONNECT"
+                        else -> "TIMEOUT_RESPONSE"
+                    }
                     is SSLException -> "TLS"
                     is ConnectException -> "CONNECT"
                     else -> "IO"
@@ -144,15 +166,12 @@ class SiteCheckUtils(
                 Log.d("SiteChecker", "Could not read $site", e)
             } finally {
                 durations.add(SystemClock.elapsedRealtime() - attemptStart)
+                connectDurations.add(connectMs)
                 outcomes.add(transportError ?: lastStatus?.let { "HTTP $it" } ?: "NO_RESPONSE")
                 connection?.disconnect()
             }
         }
-        return SiteResult(
-            site, minOf(reachable, requestsCount), requestsCount, lastStatus,
-            latencies.medianMs(), successfulResponses, transportError, outcomes,
-            headerSamplesMs = latencies, attemptDurationsMs = durations,
-        )
+        return snapshot()
     }
 
     private companion object {

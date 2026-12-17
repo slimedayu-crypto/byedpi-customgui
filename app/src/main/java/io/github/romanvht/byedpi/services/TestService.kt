@@ -151,6 +151,7 @@ class TestService : Service() {
                 previous.copy(
                     isLoaded = true,
                     strategies = results.strategies,
+                    planned = results.planned,
                     failed = results.failed,
                     wasInterrupted = results.interrupted || app.getPreferences().getBoolean("is_test_running", false),
                 )
@@ -358,6 +359,7 @@ class TestService : Service() {
                         runId = previous.runId,
                         isLoaded = true,
                         strategies = snapshot(strategies.filter { it.totalRequests > 0 }),
+                        planned = strategies.size,
                         wasInterrupted = !finishedAll && !failed,
                         failed = failed,
                     ) else previous.copy(failed = failed)
@@ -403,14 +405,16 @@ class TestService : Service() {
                         requestsCount = settings.requestsCount,
                         requestTimeout = settings.requestTimeout,
                         concurrentRequests = settings.requestLimit,
-                        retrySingleFailure = !settings.tiktok && !settings.quick && !settings.recheck,
+                        retrySingleFailure = settings.retrySingleFailure,
+                        onPartial = { partial ->
+                            withContext(Dispatchers.Main.immediate) {
+                                strategy.recordSite(partial, finished = false)
+                                publish(strategies)
+                            }
+                        },
                         onSiteChecked = { result ->
                             withContext(Dispatchers.Main.immediate) {
-                                // One point per reachable site keeps the score comparable
-                                // (e.g. "30/32") no matter how many attempts were made.
-                                strategy.currentProgress += 1
-                                if (result.successCount > 0) strategy.successCount += 1
-                                strategy.siteResults.add(result)
+                                strategy.recordSite(result, finished = true)
                                 publish(strategies)
                             }
                         }
@@ -538,13 +542,16 @@ class TestService : Service() {
         val lines = content.replace("{sni}", "\"${sniValue}\"").lines().map { it.trim() }.filter { it.isNotEmpty() }
         val targets = if (tiktok) CheckTargets(emptyList(), emptyList()) else CheckTargets.read(this)
         val quick = plan == null && targets.quick && !auto && !tiktok
-        val light = if (!userCommands && plan == null) AutoTuneUtils.lightCommands(this) else emptyList()
+        val selected = targets.urls
+        val focusTikTok = tiktok || selected.singleOrNull() in setOf("https://www.tiktok.com/", "https://tiktok.com/")
+        val initial = if (!userCommands && plan == null) AutoTuneUtils.initialCommands(this, lines, focusTikTok)
+                      else emptyList()
         val commands = when {
             plan != null -> plan.commands
-            auto || tiktok -> AutoTuneUtils.candidates(this, lines, light)
-            quick && !userCommands -> AutoTuneUtils.candidates(this, lines, light).take(6)
+            auto || tiktok -> AutoTuneUtils.candidates(this, lines, initial)
+            quick && !userCommands -> AutoTuneUtils.candidates(this, lines, initial).take(6)
             quick -> lines.distinct().take(6)
-            else -> (light + lines).distinct()
+            else -> (initial + lines).distinct()
         }
         val host = prefs.getStringNotNull("byedpi_proxy_ip", "127.0.0.1")
         val port = prefs.getIntStringNotNull("byedpi_proxy_port", 1080)
@@ -552,8 +559,8 @@ class TestService : Service() {
         val requestsCount = prefs.getIntStringNotNull("byedpi_proxytest_requests", 1).coerceAtLeast(1)
         val requestTimeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceIn(1L, 60L)
         val requestLimit = prefs.getIntStringNotNull("byedpi_proxytest_limit", 20).coerceAtLeast(1)
-        if (plan == null && targets.urls.isEmpty() && !tiktok) DomainListUtils.syncLists(this)
-        val sites = plan?.sites ?: if (targets.urls.isNotEmpty()) targets.urls else if (tiktok) {
+        if (plan == null && selected.isEmpty() && !tiktok) DomainListUtils.syncLists(this)
+        val sites = plan?.sites ?: if (selected.isNotEmpty()) selected else if (tiktok) {
             assets.open("proxytest_tiktok.sites").bufferedReader().useLines { lines ->
                 lines.map(String::trim).filter { it.isNotEmpty() }.distinct().toList()
             }
@@ -562,12 +569,12 @@ class TestService : Service() {
             tiktok -> AppCheckProfiles.tiktokPackages.filter { packageName ->
                 runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
             }.ifEmpty { listOf("com.zhiliaoapp.musically") }
-            targets.urls.isNotEmpty() -> emptyList() // App URLs are already in the site pass.
+            selected.isNotEmpty() -> emptyList() // App URLs are already in the site pass.
             auto -> whitelistedApps()
             else -> emptyList()
         }
         return TestSettings(
-            if (auto && targets.urls.isEmpty()) AutoTuneUtils.sampleSites(sites) else sites,
+            if (auto && selected.isEmpty()) AutoTuneUtils.sampleSites(sites) else sites,
             commands, host, port, delaySec.coerceAtMost(30),
             when {
                 plan != null -> RecheckPlan.REQUESTS
@@ -577,6 +584,7 @@ class TestService : Service() {
             if (tiktok) 7L else requestTimeout,
             if (tiktok) 2 else requestLimit.coerceAtMost(if (auto) 8 else 50),
             appPackages, tiktok, quick, ipv6 = prefs.getBoolean("ipv6_enable", false), recheck = plan != null,
+            singleManualTarget = !auto && !tiktok && selected.size == 1,
         )
     }
 
@@ -677,7 +685,8 @@ class TestService : Service() {
         strategies: List<StrategyResult>, failed: Boolean = false, interrupted: Boolean = true,
     ) {
         // Intermediate checkpoints must remain marked as interrupted after a process death.
-        val results = SavedTestRun(snapshot(strategies.filter { it.totalRequests > 0 }), failed, interrupted)
+        val results = SavedTestRun(snapshot(strategies.filter { it.totalRequests > 0 }), failed, interrupted,
+            planned = strategies.size)
         withContext(Dispatchers.IO) {
             synchronized(resultsLock) {
                 val file = AtomicFile(File(filesDir, RESULTS_FILE))
@@ -696,8 +705,9 @@ class TestService : Service() {
     }
 
     private fun publish(strategies: List<StrategyResult>, currentStrategy: Int = state.value.currentStrategy) {
-        mutableState.value = state.value.copy(isLoaded = true, strategies = snapshot(strategies), currentStrategy = currentStrategy)
-        val completed = strategies.count { it.isCompleted }
+        mutableState.value = state.value.copy(isLoaded = true, strategies = snapshot(strategies),
+            currentStrategy = currentStrategy, planned = strategies.size)
+        val completed = state.value.finishedCount
         if (!destroyed && (notifiedStrategy != currentStrategy || notifiedCompleted != completed)) {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification())
             notifiedStrategy = currentStrategy
@@ -711,7 +721,7 @@ class TestService : Service() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.title_test))
             .setContentText(getString(R.string.test_process, value.currentStrategy, value.strategies.size))
-            .setProgress(value.strategies.size, value.strategies.count { it.isCompleted }, value.currentStrategy == 0)
+            .setProgress(value.strategies.size, value.finishedCount, value.currentStrategy == 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -728,6 +738,6 @@ class TestService : Service() {
             startForeground(NOTIFICATION_ID, notification())
         }
         notifiedStrategy = state.value.currentStrategy
-        notifiedCompleted = state.value.strategies.count { it.isCompleted }
+        notifiedCompleted = state.value.finishedCount
     }
 }

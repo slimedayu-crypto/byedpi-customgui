@@ -225,6 +225,7 @@ class StrategyResultAdapter(
     }
 
     private fun progressText(strategy: StrategyResult): String {
+        if (strategy.engineError != null && strategy.attemptCount == 0) return "—"
         if (strategy.engineError != null) return context.getString(
             R.string.attempts_summary, strategy.successfulAttempts, strategy.attemptCount
         )

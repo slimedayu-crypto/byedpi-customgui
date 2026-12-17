@@ -15,4 +15,7 @@ data class TestSettings(
     val quick: Boolean = false,
     val ipv6: Boolean = false,
     val recheck: Boolean = false,
-)
+    val singleManualTarget: Boolean = false,
+) {
+    val retrySingleFailure: Boolean get() = !tiktok && !quick && !recheck && !singleManualTarget
+}

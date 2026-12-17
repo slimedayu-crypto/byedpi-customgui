@@ -9,4 +9,8 @@ data class TestState(
     val strategies: List<StrategyResult> = emptyList(),
     val failed: Boolean = false,
     val wasInterrupted: Boolean = false,
-)
+    val planned: Int? = null,
+) {
+    val finishedCount: Int get() = strategies.count { it.isCompleted && it.engineError == null }
+    val startedCount: Int get() = strategies.count { it.totalRequests > 0 }
+}

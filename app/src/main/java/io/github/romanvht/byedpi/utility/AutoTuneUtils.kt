@@ -159,25 +159,35 @@ object AutoTuneUtils {
             lines.map(String::trim).filter { it.isNotEmpty() }.distinct().toList()
         }
 
-    // Reserve the first six places for the current/network profiles and short
-    // presets, even when the history is long. Keep the incumbent at index zero.
+    /** Change only the order of existing bundled commands. A past response
+     * earns a fresh test, never a pass or an automatic application. */
+    internal fun initialCommands(context: Context, bundled: List<String>, focusTikTok: Boolean): List<String> {
+        val light = lightCommands(context)
+        if (!focusTikTok) return light
+        val priority = context.assets.open("proxytest_tiktok.list").bufferedReader().useLines { lines ->
+            lines.map(String::trim).filter { it in bundled }.toList()
+        }
+        return (priority + light).distinct()
+    }
+
+    // Keep the incumbent at index zero even when the history is long.
     internal fun orderedCandidates(
         current: String, remembered: String?, recent: List<String>,
-        bundled: List<String>, light: List<String>,
+        bundled: List<String>, initial: List<String>,
     ): List<String> = buildList {
         add(current)
         remembered?.let { add(it) }
-        addAll(light)
-        if (light.isNotEmpty()) bundled.firstOrNull()?.let { add(it) }
+        addAll(initial)
+        if (initial.isNotEmpty()) bundled.firstOrNull()?.let { add(it) }
         addAll(recent)
         addAll(bundled)
     }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_CANDIDATES)
 
-    fun candidates(context: Context, bundled: List<String>, light: List<String>): List<String> {
+    fun candidates(context: Context, bundled: List<String>, initial: List<String>): List<String> {
         val history = HistoryUtils(context)
         val recent = history.getPinnedHistory().map { it.text } + history.getHistory().take(5).map { it.text }
         return orderedCandidates(context.getPreferences().getCmdArgs(), getProfile(context, networkKey(context)),
-            recent, bundled, light)
+            recent, bundled, initial)
     }
 
     /**

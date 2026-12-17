@@ -490,7 +490,7 @@
       ? 'Проверка ' + Math.max(1, t.current) + ' из ' + t.total + ' · не закрывайте приложение'
       : t && t.failed ? 'Не удалось запустить проверку. Попробуйте ещё раз.'
       : t && t.interrupted ? 'Прошлая проверка была прервана'
-      : strategies.length ? 'Проверено стратегий: ' + strategies.filter(s => s.completed).length
+      : strategies.length ? 'Проверено стратегий: ' + strategies.filter(s => s.completed && !s.error).length
       : 'Нажмите «Начать проверку» — это займёт несколько минут';
     $('tuneStart').disabled = running;
     $('tuneStop').disabled = !running;
@@ -520,7 +520,7 @@
     if (!t) return;
     const list = t.strategies || [];
     const running = !!t.running;
-    const checked = list.filter(s => (s.done || 0) > 0).length;
+    const checked = t.finishedCount ?? list.filter(s => s.completed && !s.error).length;
 
     $('inlineStart').disabled = running;
     $('recheckBest').hidden = running || !(state.recheckCount > 0);
@@ -538,7 +538,7 @@
       .sort((a, b) => b.pct - a.pct || b.score - a.score)[0];
 
     if (!running && (t.failed || t.interrupted)) {
-      $('bestSub').textContent = t.failed ? 'Проверьте сеть и настройки прокси' : 'Проверка прервана';
+      $('bestSub').textContent = t.failed ? 'Проверьте сеть и настройки прокси' : 'Проверка прервана · завершено ' + checked + (t.total ? ' из ' + t.total : '');
     } else if (running && live) {
       showBest(live.score, live.done);
       $('bestSub').textContent = Math.round(live.pct) + '% HTTP 2xx · идёт проверка';

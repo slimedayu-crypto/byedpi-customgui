@@ -147,6 +147,20 @@ data class StrategyResult(
         appMaxPoints = 0
     }
 
+    /** A single target can report progress between attempts. Replace its
+     * snapshot so a retry never adds a second site or awards another point. */
+    internal fun recordSite(result: SiteResult, finished: Boolean) {
+        if (totalRequests == 1) {
+            siteResults.clear()
+            successCount = if (result.successCount > 0) 1 else 0
+        } else {
+            require(finished)
+            if (result.successCount > 0) successCount++
+        }
+        siteResults.add(result)
+        if (finished) currentProgress++
+    }
+
     internal fun markError(reason: String) {
         engineError = reason
         confirmed = false
@@ -178,6 +192,7 @@ data class SiteResult(
     val attempts: List<String>? = null,
     val headerSamplesMs: List<Long>? = null,
     val attemptDurationsMs: List<Long>? = null,
+    val connectDurationsMs: List<Long?>? = null,
 ) {
     val attemptCount: Int get() = attempts?.size ?: totalCount
     // Older logs also stored timings for 403s.
