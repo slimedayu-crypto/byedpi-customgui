@@ -5,7 +5,17 @@ image="system-images;android-33;aosp_atd;x86_64"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 "$tools/sdkmanager" "emulator" "platform-tools" "$image" > "$RUNNER_TEMP/sdk-install.log"
-echo no | "$tools/avdmanager" create avd --name loopback --package "$image"
+# Recent command-line tools and the emulator can use different default AVD
+# directories. Set the directory and the device path explicitly for both.
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
+mkdir -p "$ANDROID_AVD_HOME"
+avd_path="$ANDROID_AVD_HOME/loopback.avd"
+echo no | "$tools/avdmanager" create avd --force --name loopback --package "$image" --path "$avd_path"
+test -s "$avd_path/config.ini"
+if [ ! -s "$ANDROID_AVD_HOME/loopback.ini" ]; then
+    printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-33\n' "$avd_path" > "$ANDROID_AVD_HOME/loopback.ini"
+fi
+emulator -list-avds | grep -Fx loopback
 emulator -avd loopback -port 5554 -no-window -no-boot-anim -no-audio -no-snapshot \
     -gpu swiftshader_indirect -accel on -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
 pid=$!
